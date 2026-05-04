@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Local runtime / logs
+server.log
+*.log
+.tmp-dashboard-script.js
+
+# Local configuration and state
+config.json
+workspace-state.json
+
+# macOS noise
+.DS_Store
+
+# Editor / OS
+.vscode/
+.idea/
+
+# Private local knowledge / agent files
+HERMES.md
+hermes.md
+AGENTS.md
+agents.md
+SOUL.md
+soul.md
+USER.md
+user.md
+IDENTITY.md
+identity.md
+BOOTSTRAP.md
+bootstrap.md
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python / misc cache if created locally
+__pycache__/
+*.pyc

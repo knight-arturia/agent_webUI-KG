@@ -1,0 +1,3825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenClaw Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #1e1e1e;
+            --sidebar-bg: #252526;
+            --border-color: #3e3e42;
+            --text-main: #cccccc;
+            --text-dim: #858585;
+            --accent-blue: #007acc;
+            --accent-green: #6a9955;
+            --accent-orange: #ce9178;
+            --cell-input-bg: #2d2d2d;
+            --toolbar-bg: #3c3c3c;
+            --tab-bg: #2d2d2d;
+            --active-item: #094771;
+            --chat-user-bg: #007acc;
+            --chat-ai-bg: #2d2d2d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        /* Layout */
+        .app-container { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Main Content */
+        .main-content { display: flex; flex: 1; overflow: hidden; }
+
+        /* Left Sidebar */
+        .sidebar {
+            width: 50px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 10px;
+            gap: 8px;
+        }
+        .side-btn {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .side-btn:hover { background: var(--border-color); }
+        .side-btn.active { background: var(--active-item); }
+
+        /* File Explorer */
+        .explorer {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .explorer-header {
+            padding: 10px 15px;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .explorer-content {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 5px 0;
+            scroll-behavior: smooth;
+            overscroll-behavior: contain;
+        }
+
+        .file-item {
+            padding: 4px 15px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+        .file-item:hover { background: #2a2d2e; }
+        .file-item.active { background: var(--active-item); }
+        .file-item-main {
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+        }
+        .file-item-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        .file-item:hover .file-item-actions { opacity: 1; }
+        .file-action-btn {
+            border: 1px solid var(--border-color);
+            background: var(--toolbar-bg);
+            color: var(--text-main);
+            border-radius: 4px;
+            font-size: 10px;
+            padding: 2px 6px;
+            cursor: pointer;
+        }
+        .file-action-btn:hover { background: var(--active-item); }
+        .file-icon { font-size: 14px; }
+        .file-name { overflow: hidden; text-overflow: ellipsis; }
+
+        .breadcrumb {
+            padding: 8px 15px;
+            font-size: 12px;
+            color: var(--accent-blue);
+            background: #2d2d2d;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+        }
+        .breadcrumb:hover { background: #333; }
+        .explorer-toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border-color);
+            background: #252628;
+        }
+        .explorer-action-btn {
+            flex: 1;
+            background: var(--toolbar-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .explorer-action-btn:hover { background: var(--active-item); }
+
+        .workspace-shell {
+            border-bottom: 1px solid var(--border-color);
+            background: #202123;
+        }
+        .workspace-current {
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .workspace-current-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .workspace-current-name-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .workspace-current-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f2f2f2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .workspace-pill {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            background: rgba(0, 122, 204, 0.18);
+            color: #7dcfff;
+            border: 1px solid rgba(0, 122, 204, 0.35);
+        }
+        .workspace-current-path {
+            font-size: 11px;
+            color: var(--text-dim);
+            word-break: break-all;
+        }
+        .workspace-current-actions,
+        .workspace-row-actions,
+        .workspace-manager-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .workspace-btn,
+        .workspace-mini-btn {
+            background: var(--toolbar-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .workspace-btn {
+            font-size: 12px;
+            padding: 6px 10px;
+        }
+        .workspace-mini-btn {
+            font-size: 11px;
+            padding: 4px 8px;
+        }
+        .workspace-btn:hover,
+        .workspace-mini-btn:hover { background: var(--border-color); }
+        .workspace-btn.primary {
+            background: rgba(0, 122, 204, 0.2);
+            border-color: rgba(0, 122, 204, 0.35);
+            color: #9cdcfe;
+        }
+        .workspace-btn.primary:hover { background: rgba(0, 122, 204, 0.32); }
+        .workspace-manager {
+            padding: 10px 14px 14px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #1b1c1f;
+        }
+        .workspace-manager-header {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .workspace-form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .workspace-input {
+            width: 100%;
+            background: #252526;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 10px;
+            color: var(--text-main);
+            font-size: 12px;
+        }
+        .workspace-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+        .workspace-hint,
+        .workspace-error,
+        .workspace-empty {
+            font-size: 11px;
+        }
+        .workspace-hint,
+        .workspace-empty { color: var(--text-dim); }
+        .workspace-error { color: #f14c4c; }
+        .workspace-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+        .workspace-row {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            background: #252526;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .workspace-row.active {
+            border-color: rgba(0, 122, 204, 0.5);
+            box-shadow: inset 0 0 0 1px rgba(0, 122, 204, 0.18);
+        }
+        .workspace-row-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f3f3f3;
+        }
+        .workspace-row-path {
+            font-size: 11px;
+            color: var(--text-dim);
+            word-break: break-all;
+        }
+        .workspace-active-tag {
+            font-size: 10px;
+            color: #7dcfff;
+            padding: 2px 6px;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 122, 204, 0.35);
+            background: rgba(0, 122, 204, 0.16);
+        }
+
+        /* Center + Right Container */
+        .center-right-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Resizable Splitter */
+        .splitter {
+            width: 5px;
+            background: var(--border-color);
+            cursor: col-resize;
+            transition: background 0.2s;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .splitter:hover, .splitter.dragging {
+            background: var(--accent-blue);
+        }
+        .splitter::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 3px;
+            height: 30px;
+            background: var(--text-dim);
+            border-radius: 2px;
+            opacity: 0.5;
+        }
+        .splitter:hover::after {
+            background: white;
+            opacity: 1;
+        }
+
+        /* Editor Canvas */
+        .canvas {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--bg-dark);
+        }
+        .tab-bar {
+            background: var(--tab-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            min-height: 35px;
+            overflow-x: auto;
+        }
+        .tab {
+            padding: 8px 15px;
+            font-size: 12px;
+            cursor: pointer;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            color: var(--text-dim);
+        }
+        .tab:hover { background: var(--sidebar-bg); }
+        .tab.active { background: var(--bg-dark); color: var(--text-main); border-bottom: 1px solid var(--bg-dark); margin-bottom: -1px; }
+        .tab-close { font-size: 10px; opacity: 0.5; }
+        .tab-close:hover { opacity: 1; }
+
+        .editor-area {
+            flex: 1;
+            padding: 15px;
+            overflow: auto;
+            overscroll-behavior: contain;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            outline: none;
+        }
+        .editor-area:focus { outline: none; }
+
+        /* ID selector for the actual editor-area div */
+        #editor-area {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 0;
+        }
+
+        /* Code viewer container */
+        .code-viewer {
+            flex: 1;
+            overflow: hidden;
+            background: #1e1e1e;
+            position: relative;
+        }
+
+        /* Search bar overlay */
+        .search-bar {
+            position: absolute;
+            top: 8px;
+            right: 20px;
+            background: #252526;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .search-bar input {
+            background: #1e1e1e;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 8px;
+            color: var(--text-main);
+            font-size: 12px;
+            width: 200px;
+        }
+        .search-bar input:focus { outline: none; border-color: var(--accent-blue); }
+        .search-bar button {
+            background: var(--toolbar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 10px;
+            color: var(--text-main);
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .search-bar button:hover { background: var(--border-color); }
+        .search-bar .match-count {
+            font-size: 11px;
+            color: var(--text-dim);
+            min-width: 50px;
+            text-align: center;
+        }
+        .search-bar .close-btn {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 14px;
+            padding: 2px;
+        }
+        .search-bar .close-btn:hover { color: var(--text-main); }
+        mark.search-highlight { background: #ff9630 !important; color: #ffffff !important; border-radius: 2px; padding: 0 2px; }
+
+
+        .editor-container {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .line-numbers {
+            flex-shrink: 0;
+            min-width: 45px;
+            text-align: right;
+            padding: 16px 12px;
+            background: #1e1e1e;
+            color: #606060;
+            user-select: none;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            border-right: 1px solid #333;
+        }
+
+        .code-content {
+            flex: 1;
+            flex-shrink: 0;
+            padding: 16px;
+            color: #d4d4d4;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre;
+            overflow-x: auto;
+            overflow-y: visible;
+        }
+
+        .code-content pre {
+            margin: 0;
+            background: transparent !important;
+        }
+
+        .code-content code {
+            background: transparent !important;
+            color: #d4d4d4 !important;
+        }
+
+        /* Prism token colors - distinct for Python readability */
+        .code-content .token.comment { color: #6a9955; font-style: italic; }
+        .code-content .token.keyword { color: #569cd6; font-weight: bold; }
+        .code-content .token.builtin { color: #4fc1ff; }
+        .code-content .token.function { color: #dcdcaa; }
+        .code-content .token.string { color: #ce9178; }
+        .code-content .token.number { color: #b5cea8; }
+        .code-content .token.class-name { color: #4ec9b0; }
+        .code-content .token.operator { color: #d4d4d4; }
+        .code-content .token.punctuation { color: #cccccc; }
+        .code-content .token.variable { color: #9cdcfe; }
+        .code-content .token.param { color: #9cdcfe; }
+        .code-content .token.decorator { color: #d7ba7d; }
+        .code-content .token.import { color: #c586c0; }
+        .code-content .token.return { color: #c586c0; }
+        .code-content .token.definition { color: #9cdcfe; }
+        .code-content .token.property { color: #9cdcfe; }
+        .code-content .token.boolean { color: #569cd6; }
+        .code-content .token.keyword-control { color: #c586c0; }
+        .code-content .token.annotation { color: #d7ba7d; }
+        .code-content .token.namespace { color: #4ec9b0; }
+        .code-content .token.attribute { color: #9cdcfe; }
+
+        .image-viewer {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            background: #1e1e1e;
+        }
+        .image-viewer-header {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-dim);
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .image-stage {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background:
+                linear-gradient(45deg, #252526 25%, transparent 25%),
+                linear-gradient(-45deg, #252526 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #252526 75%),
+                linear-gradient(-45deg, transparent 75%, #252526 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        .image-stage img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+            border-radius: 6px;
+            background: #111;
+        }
+
+        .graph-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            background: var(--bg-dark);
+        }
+        .graph-header {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            color: var(--text-main);
+            flex-wrap: wrap;
+        }
+        .graph-subtitle {
+            color: var(--text-dim);
+            font-size: 12px;
+        }
+        .graph-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .graph-actions button {
+            background: var(--toolbar-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .graph-actions button:hover { background: var(--border-color); }
+        .graph-zoom-label {
+            color: var(--text-dim);
+            font-size: 12px;
+            min-width: 48px;
+            text-align: center;
+        }
+        .graph-stage {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+        }
+        .graph-stage.dragging {
+            cursor: grabbing;
+        }
+        .graph-stage svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: radial-gradient(circle at center, #252526 0%, #1e1e1e 70%);
+        }
+        .graph-empty {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+            font-size: 14px;
+            pointer-events: none;
+        }
+        .graph-legend {
+            padding: 8px 14px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        /* Highlight current line */
+        .line-highlight { background: #353535; }
+        .thinking-indicator {
+            align-self: flex-start;
+            background: var(--chat-ai-bg);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 4px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+        .thinking-dots {
+            display: inline-flex;
+            gap: 3px;
+        }
+        .thinking-dots span {
+            width: 6px;
+            height: 6px;
+            background: var(--accent-blue);
+            border-radius: 50%;
+            animation: thinking 1.4s infinite ease-in-out;
+        }
+        .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes thinking {
+            0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        
+        /* Tool step indicator */
+        .tool-step {
+            align-self: flex-start;
+            background: #2d2d2d;
+            border: 1px solid var(--border-color);
+            border-left: 3px solid var(--accent-orange);
+            border-radius: 0 8px 8px 0;
+            padding: 8px 12px;
+            margin: 4px 0;
+            font-size: 11px;
+            max-width: 85%;
+        }
+        .tool-step-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+            color: var(--accent-orange);
+            font-weight: 600;
+        }
+        .tool-step-content {
+            color: var(--text-main);
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        
+        /* System step */
+        .system-step {
+            align-self: center;
+            background: transparent;
+            border: 1px dashed var(--border-color);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 11px;
+            color: var(--text-dim);
+            margin: 6px 0;
+        }
+        .welcome-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+        }
+        .welcome-icon { font-size: 64px; margin-bottom: 20px; }
+        .welcome-title { font-size: 24px; margin-bottom: 10px; color: var(--text-main); }
+        .welcome-subtitle { font-size: 14px; }
+
+        /* ============== RIGHT CHAT PANEL ============== */
+        .chat-panel {
+            width: 380px;
+            background: var(--sidebar-bg);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-header {
+            padding: 12px 15px;
+            font-size: 12px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .chat-header-icon { font-size: 16px; }
+        .chat-header-title { color: var(--text-main); }
+        .chat-header-status { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+        
+        /* Session Switcher */
+        .session-switcher {
+            width: 100%;
+            padding: 8px 12px;
+            background: var(--cell-input-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .session-meta-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: #1f2023;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 11px;
+        }
+        .session-kind-badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(0, 122, 204, 0.18);
+            color: #7dcfff;
+            border: 1px solid rgba(0, 122, 204, 0.35);
+            flex-shrink: 0;
+        }
+        .session-status-hint {
+            color: var(--text-dim);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .session-label {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+        .session-dropdown {
+            flex: 1;
+            position: relative;
+        }
+        .session-dropdown-btn {
+            width: 100%;
+            padding: 6px 10px;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-main);
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .session-dropdown-btn:hover { border-color: var(--accent-blue); }
+        .session-dropdown-menu {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            margin-top: 4px;
+            z-index: 50;
+            max-height: 280px;
+            overflow-y: auto;
+            display: none;
+        }
+        .session-dropdown-menu.show { display: block; }
+        .session-dropdown-tools {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            background: var(--sidebar-bg);
+            z-index: 1;
+        }
+        .session-search-input {
+            flex: 1;
+            background: #252526;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 4px;
+            padding: 6px 8px;
+            font-size: 12px;
+        }
+        .session-refresh-btn {
+            border: 1px solid var(--border-color);
+            background: var(--toolbar-bg);
+            color: var(--text-main);
+            border-radius: 4px;
+            padding: 0 10px;
+            cursor: pointer;
+        }
+        .session-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .session-item:last-child { border-bottom: none; }
+        .session-item:hover { background: var(--border-color); }
+        .session-item.active { background: var(--active-item); }
+        .session-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .session-subtle { color: var(--text-dim); font-size: 11px; }
+        .session-item .delete-btn {
+            background: none;
+            border: none;
+            color: #f14c4c;
+            cursor: pointer;
+            padding: 2px 6px;
+            font-size: 12px;
+            opacity: 0.6;
+        }
+        .session-item .delete-btn:hover { opacity: 1; }
+        .new-session-btn {
+            width: 100%;
+            padding: 8px 12px;
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            font-size: 12px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .new-session-btn:hover { opacity: 0.9; }
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            transition: background 0.3s;
+        }
+        .status-indicator.connected { background: var(--accent-green); }
+        .status-indicator.connecting { background: var(--accent-orange); animation: pulse 1s infinite; }
+        .status-indicator.disconnected { background: #f14c4c; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Chat Messages */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .chat-message {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+        .chat-message.user {
+            align-self: flex-end;
+            background: var(--chat-user-bg);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        .chat-message.ai {
+            align-self: flex-start;
+            background: var(--chat-ai-bg);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 4px;
+        }
+        .chat-message .timestamp {
+            font-size: 10px;
+            opacity: 0.6;
+            margin-top: 5px;
+        }
+        .chat-message.user .timestamp { text-align: right; }
+        .chat-message.ai .timestamp { text-align: left; }
+
+        /* Suggested Action Bubble */
+        .suggested-action {
+            background: #3c3c3c;
+            border: 1px dashed var(--accent-orange);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+        }
+        .suggested-action-title {
+            font-size: 11px;
+            color: var(--accent-orange);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .suggested-action-code {
+            font-family: monospace;
+            font-size: 12px;
+            background: var(--bg-dark);
+            padding: 8px;
+            border-radius: 4px;
+            color: var(--accent-green);
+        }
+
+        /* Chat Input Area */
+        .chat-input-area {
+            padding: 12px;
+            border-top: 1px solid var(--border-color);
+            background: var(--cell-input-bg);
+        }
+        .chat-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .chat-tool-btn {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        .chat-tool-btn:hover { background: var(--border-color); }
+        .chat-tool-btn.attach { color: var(--accent-blue); }
+        .chat-tool-btn.download { color: var(--accent-green); }
+        .chat-tool-btn.model { color: var(--accent-orange); font-size: 11px; }
+        .chat-tool-btn.model.active { background: var(--accent-orange); color: white; }
+        
+        /* Model Dropdown */
+        .model-dropdown {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            min-width: 200px;
+            max-height: 250px;
+            overflow-y: auto;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.3);
+            z-index: 100;
+            display: none;
+        }
+        .model-dropdown.show { display: block; }
+        .model-dropdown-header {
+            padding: 8px 12px;
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .model-option {
+            padding: 8px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .model-option:hover { background: var(--border-color); }
+        .model-option.selected { background: var(--active-item); color: var(--accent-blue); }
+        .model-option .check { color: var(--accent-green); }
+        
+        /* Attach dropdown */
+        .attach-dropdown {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            min-width: 180px;
+            overflow: hidden;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.3);
+            z-index: 100;
+            display: none;
+        }
+        .attach-dropdown.show { display: block; }
+        .attach-option {
+            padding: 10px 14px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .attach-option:hover { background: var(--border-color); }
+        
+        /* File input hidden */
+        #file-input { display: none; }
+        
+        /* Attached files list */
+        .attached-files {
+            margin-top: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .attached-file {
+            background: var(--cell-input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .attached-file .remove {
+            cursor: pointer;
+            color: var(--text-dim);
+            font-size: 10px;
+        }
+        .attached-file .remove:hover { color: #f14c4c; }
+
+
+        /* Confirm Button - Prominent */
+        .confirm-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #6a9955, #4a8a3f);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(106, 153, 85, 0.3);
+        }
+        .confirm-btn:hover {
+            background: linear-gradient(135deg, #7aaa65, #5a9a4f);
+            transform: translateY(-1px);
+        }
+        .confirm-btn:active { transform: translateY(0); }
+        .confirm-btn .icon { font-size: 16px; }
+
+        .chat-input-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+        .chat-input {
+            flex: 1;
+            background: var(--sidebar-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 14px;
+            color: var(--text-main);
+            font-size: 13px;
+            resize: none;
+            min-height: 118px;
+            max-height: 220px;
+        }
+        .chat-input:focus { outline: none; border-color: var(--accent-blue); }
+        .chat-send-btn {
+            width: 42px;
+            height: 42px;
+            background: var(--accent-blue);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+        .chat-send-btn:hover { background: #0088e6; }
+
+        /* Utility */
+        .hidden { display: none !important; }
+        .loading { color: var(--accent-blue); }
+        .error { color: #f14c4c; }
+        .success { color: var(--accent-green); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <div class="main-content">
+        <!-- Sidebar Icons -->
+        <div class="sidebar">
+            <div class="side-btn active" onclick="showView('files', event)" title="File Explorer">📁</div>
+            <div class="side-btn" onclick="showView('graph', event)" title="Memory Graph">🕸️</div>
+            <div class="side-btn" onclick="showView('ai', event)" title="AI Assistant">🤖</div>
+        </div>
+
+        <!-- File Explorer -->
+        <div class="explorer" id="explorer-panel">
+            <div class="explorer-header">
+                <span>EXPLORER</span>
+                <span onclick="refreshFiles()" style="cursor:pointer;font-size:14px;" title="Refresh">↻</span>
+            </div>
+            <div class="workspace-shell">
+                <div class="workspace-current">
+                    <div class="workspace-current-label">Active space</div>
+                    <div class="workspace-current-name-row">
+                        <span class="workspace-current-name" id="active-workspace-name">Loading workspace...</span>
+                        <span class="workspace-pill" id="active-workspace-pill">saved</span>
+                    </div>
+                    <div class="workspace-current-path" id="active-workspace-path">Resolving workspace...</div>
+                    <div class="workspace-current-actions">
+                        <button class="workspace-btn primary" onclick="toggleWorkspaceManager()">Manage spaces</button>
+                        <button class="workspace-btn" onclick="refreshWorkspaceState(true)">Refresh</button>
+                    </div>
+                </div>
+                <div class="workspace-manager hidden" id="workspace-manager">
+                    <div class="workspace-manager-header">Saved workspaces</div>
+                    <div class="workspace-form">
+                        <input class="workspace-input" id="workspace-name-input" type="text" placeholder="Friendly name (optional)">
+                        <input class="workspace-input" id="workspace-path-input" type="text" list="workspace-path-options" placeholder="/absolute/path/to/project" oninput="queueWorkspaceSuggestions()">
+                        <datalist id="workspace-path-options"></datalist>
+                        <div class="workspace-manager-actions">
+                            <button class="workspace-btn primary" onclick="addWorkspaceFromForm()">Add workspace</button>
+                            <button class="workspace-btn" onclick="toggleWorkspaceManager(false)">Close</button>
+                        </div>
+                        <div class="workspace-hint">Like Hermes WebUI, spaces are saved and can be switched without losing the file browser context.</div>
+                        <div class="workspace-error hidden" id="workspace-error"></div>
+                    </div>
+                    <div class="workspace-list" id="workspace-list">
+                        <div class="workspace-empty">Loading workspaces...</div>
+                    </div>
+                </div>
+            </div>
+            <div class="breadcrumb" id="breadcrumb" onclick="navigateUp()">📁 workspace</div>
+            <div class="explorer-toolbar">
+                <button class="explorer-action-btn" onclick="createNewFile()">＋ File</button>
+                <button class="explorer-action-btn" onclick="createNewFolder()">＋ Folder</button>
+                <button class="explorer-action-btn" onclick="refreshFiles()">↻ Refresh</button>
+            </div>
+            <div class="explorer-content" id="file-list">
+                <div class="loading">Loading files...</div>
+            </div>
+        </div>
+
+        <!-- Center + Right Container -->
+        <div class="center-right-container">
+            <!-- Main Editor Area -->
+            <div class="canvas" id="editor-panel" style="min-width: 200px;">
+                <div class="tab-bar" id="tab-bar"></div>
+                <div id="editor-area">
+                    <div class="welcome-screen" id="welcome-screen">
+                        <div class="welcome-icon">🤖</div>
+                        <div class="welcome-title">OpenClaw Dashboard</div>
+                        <div class="welcome-subtitle">Select a file from the explorer to start editing</div>
+                    </div>
+                    <div class="editor-area hidden" id="file-editor" contenteditable="true"></div>
+                    <div class="graph-view hidden" id="graph-view">
+                        <div class="graph-header">
+                            <div>
+                                <div>Obsidian Memory Graph</div>
+                                <div class="graph-subtitle">Visualize notes and wikilink relationships. Click a node to open the memory file.</div>
+                            </div>
+                            <div class="graph-actions">
+                                <button onclick="zoomGraphIn()">＋ Zoom In</button>
+                                <button onclick="zoomGraphOut()">－ Zoom Out</button>
+                                <button onclick="resetGraphZoom()">⟲ Reset</button>
+                                <span class="graph-zoom-label" id="graph-zoom-label">100%</span>
+                                <button onclick="loadMemoryGraph(true)">↻ Refresh Graph</button>
+                            </div>
+                        </div>
+                        <div class="graph-stage" id="graph-stage">
+                            <svg id="graph-svg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet"></svg>
+                            <div class="graph-empty" id="graph-empty">Loading memory graph...</div>
+                        </div>
+                        <div class="graph-legend">
+                            <span class="legend-item"><span class="legend-dot" style="background:#4ec9b0"></span> Concept</span>
+                            <span class="legend-item"><span class="legend-dot" style="background:#d7ba7d"></span> Daily</span>
+                            <span class="legend-item"><span class="legend-dot" style="background:#569cd6"></span> Index</span>
+                            <span class="legend-item"><span class="legend-dot" style="background:#ce9178"></span> Other memory</span>
+                        </div>
+                    </div>
+                    <div class="code-viewer hidden" id="code-viewer">
+                        <div class="image-viewer hidden" id="image-viewer"></div>
+                        <div class="search-bar hidden" id="search-bar">
+                            <input type="text" id="search-input" placeholder="Search..." onkeyup="handleSearch(event)">
+                            <button onclick="prevSearch()">▲</button>
+                            <button onclick="nextSearch()">▼</button>
+                            <span class="match-count" id="match-count"></span>
+                            <button class="close-btn" onclick="closeSearch()">✕</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Splitter -->
+            <div class="splitter" id="splitter"></div>
+
+            <!-- ============== RIGHT CHAT PANEL ============== -->
+            <div class="chat-panel" id="chat-panel" style="min-width: 280px;">
+                <div class="chat-header">
+                    <span class="chat-header-icon">🦎</span>
+                    <span class="chat-header-title">clawdilla</span>
+                    <div class="chat-header-status">
+                        <div class="status-indicator" id="gateway-status"></div>
+                        <span id="gateway-status-text" style="font-size:10px;">Connecting...</span>
+                    </div>
+                </div>
+                
+                <!-- Session Switcher -->
+                <div class="session-switcher">
+                    <span class="session-label">Session:</span>
+                    <div class="session-dropdown" id="session-dropdown">
+                        <button class="session-dropdown-btn" onclick="toggleSessionDropdown()">
+                            <span id="current-session-name">main</span>
+                            <span>▼</span>
+                        </button>
+                        <div class="session-dropdown-menu" id="session-dropdown-menu">
+                            <div class="session-dropdown-tools">
+                                <input type="text" id="session-search-input" class="session-search-input" placeholder="Search sessions..." oninput="renderSessionList()">
+                                <button class="session-refresh-btn" onclick="event.stopPropagation(); renderSessionList(true)">↻</button>
+                            </div>
+                            <div id="session-list"></div>
+                            <button class="new-session-btn" onclick="createNewSession()">+ New Session</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="session-meta-bar">
+                    <span id="session-kind-badge" class="session-kind-badge">Main</span>
+                    <span id="session-status-hint" class="session-status-hint">Loading session status…</span>
+                </div>
+
+                <!-- Chat Messages -->
+                <div class="chat-messages" id="chat-messages">
+                    <div class="chat-message ai">
+                        Hello! I'm your OpenClaw AI assistant. I have access to your workspace files and can help you with development tasks.
+                        <div class="timestamp">12:00</div>
+                    </div>
+                    <div class="chat-message user">
+                        Check the workspace files
+                        <div class="timestamp">12:01</div>
+                    </div>
+                    <div class="chat-message ai">
+                        I've reviewed your workspace. Here are the key files I found:
+                        • AGENTS.md, SOUL.md, IDENTITY.md - Agent configuration
+                        • claudilla_web/ - Web UI project
+                        • Various workspace configuration files
+                        <div class="timestamp">12:01</div>
+                    </div>
+                    <!-- Suggested Action Example -->
+                    <div class="suggested-action">
+                        <div class="suggested-action-title">⚡ Suggested Next Step</div>
+                        <div class="suggested-action-code">Edit SOUL.md to update agent personality</div>
+                        <button class="confirm-btn" style="margin-top: 10px;" onclick="confirmAction('Edit SOUL.md to update agent personality')">
+                            <span class="icon">✓</span> Confirm & Execute
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chat Input Area -->
+                <div class="chat-input-area">
+                    <!-- Toolbar Row -->
+                    <div class="chat-toolbar" style="position: relative;">
+                        <input type="file" id="file-input" multiple onchange="handleFileAttach(event)">
+                        
+                        <div class="chat-tool-btn attach" title="Attach file" onclick="toggleAttachDropdown()">📎</div>
+                        <div class="attach-dropdown" id="attach-dropdown">
+                            <div class="attach-option" onclick="document.getElementById('file-input').click(); toggleAttachDropdown();">
+                                <span>📁</span> Browse files...
+                            </div>
+                            <div class="attach-option" onclick="attachWorkspaceFile(); toggleAttachDropdown();">
+                                <span>📄</span> From workspace
+                            </div>
+                        </div>
+                        
+                        <div class="chat-tool-btn download" title="Download chat" onclick="downloadChatHistory()">⬇️</div>
+                        <div class="chat-tool-btn" style="color: var(--text-dim);" title="Clear chat history" onclick="clearChatHistory()">🗑️</div>
+                        
+                        <div class="chat-tool-btn model" id="model-btn" title="Select model" onclick="toggleModelDropdown()">
+                            <span id="current-model">Model ▼</span>
+                        </div>
+                        <div class="model-dropdown" id="model-dropdown">
+                            <div class="model-dropdown-header">Select AI Model</div>
+                            <div id="model-list">Loading...</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Attached Files Display -->
+                    <div class="attached-files" id="attached-files"></div>
+                    
+                    <!-- Confirm Button -->
+                    <button class="confirm-btn" onclick="confirmAction()">
+                        <span class="icon">⚡</span>
+                        Confirm & Execute
+                    </button>
+                    
+                    <!-- Input Row -->
+                    <div class="chat-input-wrapper">
+                        <textarea class="chat-input" id="chat-input" placeholder="Type a message..." rows="1"></textarea>
+                        <button class="chat-send-btn" onclick="sendChatMessage()">▶</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    console.log('clawdilla-web: Script loaded at', new Date().toISOString());
+    const DEFAULT_CONFIG = {
+        frontend: {
+            apiBase: 'http://localhost:3000',
+            chatStorageKey: 'clawdilla-chat-history'
+        },
+        gateway: {
+            wsUrl: 'ws://127.0.0.1:18789',
+            clientId: 'openclaw-control-ui',
+            clientVersion: '1.0.0',
+            authToken: ''
+        }
+    };
+    let APP_CONFIG = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    let API_BASE = APP_CONFIG.frontend.apiBase;
+    let GATEWAY_WS = APP_CONFIG.gateway.wsUrl;
+    let CHAT_STORAGE_KEY = APP_CONFIG.frontend.chatStorageKey;
+    let currentPath = '';
+    let workspaceState = { workspaces: [], activeWorkspace: '', defaultWorkspace: '' };
+    let workspaceSuggestionTimer = null;
+    let openTabs = {};
+    let activeTab = null;
+    let isDragging = false;
+    let isCodeReadMode = false;
+    let sendLock = false;
+    const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'];
+    const GRAPH_COLORS = {
+        concept: '#4ec9b0',
+        daily: '#d7ba7d',
+        index: '#569cd6',
+        memory: '#ce9178'
+    };
+    let memoryGraphLoaded = false;
+    const graphTransform = {
+        scale: 1,
+        minScale: 0.5,
+        maxScale: 3,
+        x: 0,
+        y: 0
+    };
+    let graphPanState = null;
+
+    function buildApiUrl(endpoint, params = {}) {
+        const base = API_BASE.startsWith('http') ? API_BASE : window.location.origin;
+        const url = new URL(endpoint.startsWith('/') ? endpoint : `/${endpoint}`, base);
+        Object.entries(params).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== '') {
+                url.searchParams.set(key, value);
+            }
+        });
+        return url;
+    }
+
+    async function apiRequest(endpoint, { method = 'GET', params = {}, body } = {}) {
+        const response = await fetch(buildApiUrl(endpoint, params), {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await response.json();
+        if (!response.ok || data.success === false) {
+            throw new Error(data.error || `Request failed: ${response.status}`);
+        }
+        return data;
+    }
+
+    function getActiveWorkspace() {
+        return workspaceState.activeWorkspace || APP_CONFIG.workspaceState?.activeWorkspace || APP_CONFIG.paths?.workspace || '';
+    }
+
+    function getWorkspaceMeta(workspacePath = getActiveWorkspace()) {
+        return workspaceState.workspaces.find((workspace) => workspace.path === workspacePath) || null;
+    }
+
+    function withWorkspaceParam(extra = {}) {
+        const workspace = getActiveWorkspace();
+        return workspace ? { ...extra, workspace } : { ...extra };
+    }
+    
+    // ============== OpenClaw Gateway WebSocket ==============
+    let ws = null;
+    let wsConnected = false;
+    let messageId = 1;
+    let pendingRequests = {};
+    let connectNonce = null;
+    let connectionMessageShown = false;
+    let seenGatewaySeq = new Set();
+    let currentRunId = null;
+
+    async function initConfig() {
+        try {
+            const response = await fetch('/api/config');
+            const data = await response.json();
+            if (data.success && data.config) {
+                APP_CONFIG = {
+                    ...DEFAULT_CONFIG,
+                    ...data.config,
+                    frontend: { ...DEFAULT_CONFIG.frontend, ...(data.config.frontend || {}) },
+                    gateway: { ...DEFAULT_CONFIG.gateway, ...(data.config.gateway || {}) }
+                };
+                API_BASE = APP_CONFIG.frontend.apiBase;
+                GATEWAY_WS = APP_CONFIG.gateway.wsUrl;
+                CHAT_STORAGE_KEY = APP_CONFIG.frontend.chatStorageKey;
+            }
+        } catch (error) {
+            console.warn('Failed to load /api/config, using defaults.', error);
+        }
+    }
+
+    function updateGatewayStatus(status, text) {
+        const indicator = document.getElementById('gateway-status');
+        const textEl = document.getElementById('gateway-status-text');
+        indicator.className = 'status-indicator ' + status;
+        textEl.textContent = text;
+        textEl.style.color = status === 'connected' ? 'var(--accent-green)' : 
+                            status === 'connecting' ? 'var(--accent-orange)' : '#f14c4c';
+    }
+
+    function connectGateway() {
+        updateGatewayStatus('connecting', 'Connecting...');
+        
+        try {
+            ws = new WebSocket(GATEWAY_WS);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected to Gateway');
+                
+                // Build connect request with VALID client schema
+                const connectReq = {
+                    type: 'req',
+                    id: 'conn-' + (messageId++),
+                    method: 'connect',
+                    params: {
+                        minProtocol: 3,
+                        maxProtocol: 3,
+                        client: {
+                            id: APP_CONFIG.gateway.clientId,
+                            version: APP_CONFIG.gateway.clientVersion,
+                            platform: navigator.platform || 'web',
+                            mode: 'webchat'
+                        },
+                        role: 'operator',
+                        scopes: ['operator.read', 'operator.write', 'operator.approvals'],
+                        caps: [],
+                        commands: [],
+                        permissions: {},
+                        auth: {
+                            token: APP_CONFIG.gateway.authToken
+                        },
+                        locale: navigator.language || 'en-US',
+                        userAgent: 'clawdilla-web/1.0'
+                    }
+                };
+                
+                // Wait a bit for potential connect.challenge from gateway
+                setTimeout(() => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify(connectReq));
+                    }
+                }, 500);
+            };
+            
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    handleGatewayMessage(msg);
+                } catch (e) {
+                    console.error('Failed to parse message:', e);
+                }
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                updateGatewayStatus('disconnected', 'Connection Error');
+            };
+            
+            ws.onclose = () => {
+                console.log('WebSocket disconnected');
+                wsConnected = false;
+                updateGatewayStatus('disconnected', 'Disconnected');
+                // Attempt reconnect after 3 seconds
+                setTimeout(connectGateway, 3000);
+            };
+        } catch (e) {
+            console.error('Failed to connect:', e);
+            updateGatewayStatus('disconnected', 'Failed to connect');
+        }
+    }
+
+    let currentThinkingMsg = null;
+    let currentToolSteps = [];
+
+    function handleGatewayMessage(msg) {
+        console.log('Gateway message received:', JSON.stringify(msg).substring(0, 500));
+        
+        // If we receive any message after connecting, mark as connected
+        if (!wsConnected && (msg.type || msg.event)) {
+            wsConnected = true;
+            updateGatewayStatus('connected', 'Connected');
+            console.log('Gateway connection confirmed');
+            // Try to add system message only once
+            if (!connectionMessageShown) {
+                connectionMessageShown = true;
+                addChatMessage('system', '🦎 clawdilla connected to OpenClaw Gateway');
+            }
+        }
+        
+        // Handle hello-ok response - various possible formats
+        if (msg.type === 'hello-ok' || msg.type === 'res' && msg.payload?.type === 'hello-ok') {
+            wsConnected = true;
+            updateGatewayStatus('connected', 'Connected');
+            console.log('Gateway handshake complete:', msg);
+            return;
+        }
+        
+        // Handle chat message events (thinking/streaming)
+        if (msg.type === 'event' && msg.event) {
+            const eventName = msg.event;
+            const payload = msg.payload || {};
+            
+            // Agent started processing - show thinking indicator
+            if (eventName === 'chat.thinking' || eventName === 'chat.start') {
+                showThinkingIndicator();
+            }
+            
+            // Streamed content from agent - handle various formats
+            if (eventName === 'chat' || eventName === 'chat.append' || eventName === 'chat.message') {
+                // Deduplicate by global event seq first (critical fix)
+                const globalSeq = msg.seq ?? payload.seq;
+                if (typeof globalSeq === 'number') {
+                    if (seenGatewaySeq.has(globalSeq)) {
+                        return;
+                    }
+                    seenGatewaySeq.add(globalSeq);
+                    // keep set bounded
+                    if (seenGatewaySeq.size > 2000) {
+                        const first = seenGatewaySeq.values().next().value;
+                        seenGatewaySeq.delete(first);
+                    }
+                }
+
+                const runId = payload.runId || null;
+                if (runId && runId !== currentRunId) {
+                    // new run -> new bubble
+                    currentRunId = runId;
+                    currentAiMsgEl = null;
+                    currentAiMsgContent = '';
+                }
+
+                // Extract message content
+                const state = payload.state || '';
+                const messageData = payload.message || payload;
+                let content = '';
+                if (messageData && messageData.content) {
+                    if (typeof messageData.content === 'string') {
+                        content = messageData.content;
+                    } else if (Array.isArray(messageData.content)) {
+                        content = messageData.content.map(c => c.text || c.content || '').join('');
+                    }
+                }
+
+                // Skip empty content
+                if (!content || content.trim() === '') {
+                    return;
+                }
+
+                // Deduplicate by content hash within same runId
+                const contentHash = runId ? (runId + ':' + content.length + ':' + content.substring(0, 50)) : null;
+                if (contentHash && contentHash === lastSeenContentHash) {
+                    return; // Skip duplicate
+                }
+
+                hideThinkingIndicator();
+
+                // If this payload includes the full accumulated text (state=delta often does),
+                // replace instead of append.
+                const shouldReplace = state === 'delta' || state === 'snapshot';
+
+                if (!currentAiMsgEl) {
+                    currentAiMsgContent = content;
+                    currentAiMsgEl = addChatMessage('ai', content);
+                    lastSeenContentHash = contentHash;
+                } else {
+                    const contentDiv = currentAiMsgEl.querySelector('.msg-content');
+                    if (contentDiv) {
+                        if (shouldReplace) {
+                            currentAiMsgContent = content;
+                            lastSeenContentHash = contentHash;
+                        } else {
+                            // Only append genuinely NEW content (avoid fragments already in bubble)
+                            if (!currentAiMsgContent.includes(content)) {
+                                currentAiMsgContent += content;
+                                lastSeenContentHash = contentHash;
+                            } else {
+                                // Content already present, skip but update hash
+                                lastSeenContentHash = contentHash;
+                            }
+                        }
+                        contentDiv.innerHTML = formatMessageContent(currentAiMsgContent);
+                    }
+                }
+
+                const messages = document.getElementById('chat-messages');
+                messages.scrollTop = messages.scrollHeight;
+            }
+            
+            // Tool call started
+            if (eventName === 'tool.call' || eventName === 'tools.call') {
+                const toolName = payload.tool || payload.name || 'unknown';
+                const params = payload.params || payload.arguments || {};
+                addToolStep('tool', `Calling tool: ${toolName}`, params);
+            }
+            
+            // Tool execution started
+            if (eventName === 'tool.start' || eventName === 'tool.executing') {
+                const toolName = payload.tool || payload.name || 'unknown';
+                addToolStep('exec', `Executing: ${toolName}`, payload);
+            }
+            
+            // Tool result
+            if (eventName === 'tool.result' || eventName === 'tool.done') {
+                const toolName = payload.tool || payload.name || 'unknown';
+                const result = payload.result || payload.output || {};
+                addToolStep('result', `Result from ${toolName}`, result);
+            }
+            
+            // Tool error
+            if (eventName === 'tool.error' || eventName === 'error') {
+                const error = payload.error || payload.message || 'Unknown error';
+                addToolStep('error', 'Error', { error });
+            }
+            
+            // Session info
+            if (eventName === 'session.start') {
+                addSystemStep(`Session started: ${payload.sessionKey || 'main'}`);
+            }
+            
+            // Model info
+            if (eventName === 'chat.model' || eventName === 'model') {
+                const model = payload.model || 'unknown';
+                addSystemStep(`Using model: ${model}`);
+            }
+            
+            // Done - keep currentAiMsgEl so late chunks don't create new bubbles
+            if (eventName === 'chat.done' || eventName === 'done') {
+                hideThinkingIndicator();
+                // Don't null out currentAiMsgEl - let it persist so late chunks update same bubble
+                // currentAiMsgEl = null;
+                // currentAiMsgContent = '';
+                // lastSeenContentHash = null;
+            }
+            
+            // Debug: log all other events
+            if (!['chat.thinking', 'chat.start', 'chat.append', 'chat.message', 'chat.done', 
+                  'tool.call', 'tool.start', 'tool.result', 'tool.done', 'tool.error',
+                  'session.start', 'chat.model', 'error'].includes(eventName)) {
+                console.log('Gateway event:', eventName, payload);
+            }
+        }
+        
+        // Handle pending request responses
+        if (msg.id && pendingRequests[msg.id]) {
+            const cb = pendingRequests[msg.id];
+            delete pendingRequests[msg.id];
+            cb(msg);
+        }
+    }
+    
+    let currentAiMsgEl = null;
+    let currentAiMsgContent = '';
+    let lastSeenContentHash = null;
+    
+    function showThinkingIndicator() {
+        hideThinkingIndicator(); // Remove any existing
+        const messages = document.getElementById('chat-messages');
+        const indicator = document.createElement('div');
+        indicator.className = 'chat-message ai thinking-indicator';
+        indicator.id = 'thinking-indicator';
+        indicator.innerHTML = `
+            <div class="thinking-dots">
+                <span></span><span></span><span></span>
+            </div>
+            <span style="margin-left: 8px;">clawdilla is thinking...</span>
+        `;
+        messages.appendChild(indicator);
+        messages.scrollTop = messages.scrollHeight;
+    }
+    
+    function hideThinkingIndicator() {
+        const existing = document.getElementById('thinking-indicator');
+        if (existing) existing.remove();
+    }
+    
+    function addToolStep(type, header, content) {
+        const messages = document.getElementById('chat-messages');
+        hideThinkingIndicator();
+        
+        const step = document.createElement('div');
+        step.className = 'tool-step';
+        
+        const icon = type === 'tool' ? '🔧' : type === 'exec' ? '⚙️' : type === 'result' ? '✅' : '❌';
+        
+        // Format content nicely
+        let contentHtml = '';
+        if (typeof content === 'object') {
+            contentHtml = '<pre style="margin:0;font-size:11px;overflow-x:auto;">' + 
+                JSON.stringify(content, null, 2) + '</pre>';
+        } else {
+            contentHtml = String(content);
+        }
+        
+        step.innerHTML = `
+            <div class="tool-step-header">${icon} ${header}</div>
+            <div class="tool-step-content">${contentHtml}</div>
+        `;
+        
+        messages.appendChild(step);
+        messages.scrollTop = messages.scrollHeight;
+    }
+    
+    function addSystemStep(text) {
+        const messages = document.getElementById('chat-messages');
+        const step = document.createElement('div');
+        step.className = 'system-step';
+        step.textContent = text;
+        messages.appendChild(step);
+        messages.scrollTop = messages.scrollHeight;
+    }
+    
+    function formatMessageContent(content) {
+        // Basic formatting for the message
+        // Escape HTML first
+        const escaped = content
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+        // Then apply basic markdown-like formatting
+        return escaped
+            .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/\n/g, '<br>');
+    }
+
+
+    function sendGatewayRequest(method, params) {
+        return new Promise((resolve, reject) => {
+            if (!wsConnected) {
+                reject(new Error('Not connected to gateway'));
+                return;
+            }
+            
+            const id = 'req-' + (messageId++);
+            const req = { type: 'req', id, method, params };
+            pendingRequests[id] = (res) => {
+                if (res && res.ok) resolve(res.payload);
+                else {
+                    let errorMsg = 'Request failed';
+                    if (res && res.error) {
+                        errorMsg = typeof res.error === 'string' ? res.error : JSON.stringify(res.error);
+                    }
+                    reject(new Error(errorMsg));
+                }
+            };
+            ws.send(JSON.stringify(req));
+            
+            // Timeout after 30 seconds
+            setTimeout(() => {
+                if (pendingRequests[id]) {
+                    delete pendingRequests[id];
+                    reject(new Error('Request timeout'));
+                }
+            }, 30000);
+        });
+    }
+
+    function sendChatToGateway(message) {
+        if (!wsConnected || !ws || ws.readyState !== WebSocket.OPEN) {
+            addChatMessage('error', 'Not connected to Gateway. Messages will be simulated.');
+            simulateResponse(message);
+            return;
+        }
+        
+        addChatMessage('user', message + (attachedFiles.length > 0 ? ` [${attachedFiles.length} attachment(s)]` : ''));
+        if (sessions[activeSession]) {
+            sessions[activeSession].lastActive = Date.now();
+            saveSessionsToStorage();
+            updateSessionMeta(activeSession);
+        }
+        
+        // Reset current AI message so next response creates a new bubble
+        currentAiMsgEl = null;
+        currentAiMsgContent = '';
+        currentRunId = null;
+        lastSeenContentHash = null;
+        seenGatewaySeq.clear(); // Fresh seq tracking for new conversation turn
+        
+        // Show thinking indicator immediately
+        showThinkingIndicator();
+        
+        // Clear attachments after sending
+        const sentFiles = [...attachedFiles];
+        attachedFiles = [];
+        renderAttachedFiles();
+        
+        // Build chat.send request with required sessionKey and idempotencyKey
+        const idempotencyKey = 'msg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        
+        const params = {
+            sessionKey: activeSession,
+            message: message,
+            idempotencyKey: idempotencyKey
+        };
+        
+        sendGatewayRequest('chat.send', params)
+            .then((res) => {
+                console.log('Message sent successfully:', res);
+                // The actual response will come via WebSocket events
+            })
+            .catch((e) => {
+                console.error('Failed to send:', e.message, e);
+                addChatMessage('error', 'Send failed: ' + e.message);
+                // Fall back to simulation
+                simulateResponse(message);
+            });
+    }
+
+    function simulateResponse(message) {
+        // Show thinking indicator
+        showThinkingIndicator();
+        
+        setTimeout(() => {
+            // Show tool call simulation
+            addToolStep('tool', 'Analyzing message', { input: message });
+            
+            setTimeout(() => {
+                addToolStep('exec', 'Processing request', { status: 'thinking' });
+                
+                setTimeout(() => {
+                    hideThinkingIndicator();
+                    let response = '';
+                    if (message.toLowerCase().includes('list') || message.toLowerCase().includes('file')) {
+                        addToolStep('result', 'Workspace files', { files: Object.keys(openTabs) });
+                        response = `I've accessed your workspace files via the file explorer API. You have ${Object.keys(openTabs).length || 'several'} files open. What would you like me to help with?`;
+                    } else if (message.toLowerCase().includes('save')) {
+                        saveCurrentFile();
+                        response = 'Saving current file...';
+                    } else {
+                        response = `I received your message: "${message}". This is a local simulation. Connect to the OpenClaw Gateway for real agent responses.`;
+                    }
+                    addChatMessage('ai', response);
+                }, 500);
+            }, 500);
+        }, 300);
+    }
+
+    // ============== Initialization ==============
+
+    // ============== Session Management ==============
+    let activeSession = 'agent:main:main';
+    let sessions = {}; // { sessionKey: { messages: [], lastActive: timestamp, label: string } }
+    let sessionPollingInterval = null;
+    let lastKnownMessageCount = 0;
+
+    function formatSessionAge(timestamp) {
+        if (!timestamp) return 'just now';
+        const diffMs = Date.now() - Number(timestamp);
+        const diffMin = Math.max(0, Math.round(diffMs / 60000));
+        if (diffMin < 1) return 'just now';
+        if (diffMin < 60) return `${diffMin}m ago`;
+        const diffHours = Math.round(diffMin / 60);
+        if (diffHours < 24) return `${diffHours}h ago`;
+        const diffDays = Math.round(diffHours / 24);
+        return `${diffDays}d ago`;
+    }
+
+    function updateSessionMeta(sessionKey = activeSession) {
+        const meta = sessions[sessionKey] || {};
+        const badge = document.getElementById('session-kind-badge');
+        const hint = document.getElementById('session-status-hint');
+        if (!badge || !hint) return;
+        const kind = meta.isMain ? 'Main' : meta.channel === 'telegram' ? 'Telegram' : meta.channel === 'webchat' ? 'Web' : meta.channel || 'Session';
+        const transcript = meta.hasTranscript === false ? 'live-only (no transcript yet)' : 'transcript available';
+        const age = meta.lastActive ? `active ${formatSessionAge(meta.lastActive)}` : 'activity unknown';
+        badge.textContent = kind;
+        hint.textContent = `${transcript} · ${age}`;
+    }
+
+    async function fetchSessionsFromGateway() {
+        try {
+            const res = await fetch(`${API_BASE}/api/sessions`);
+            const data = await res.json();
+            if (data.success && data.sessions) {
+                // Merge gateway sessions with local storage
+                data.sessions.forEach(s => {
+                    if (!sessions[s.key]) {
+                        sessions[s.key] = {
+                            messages: [],
+                            lastActive: s.updatedAt || Date.now(),
+                            label: s.label || s.key,
+                            channel: s.channel || 'unknown',
+                            hasTranscript: Boolean(s.hasTranscript),
+                            isMain: Boolean(s.isMain)
+                        };
+                    } else {
+                        sessions[s.key] = {
+                            ...sessions[s.key],
+                            lastActive: s.updatedAt || sessions[s.key].lastActive || Date.now(),
+                            label: s.label || s.key,
+                            channel: s.channel || 'unknown',
+                            hasTranscript: Boolean(s.hasTranscript),
+                            isMain: Boolean(s.isMain)
+                        };
+                    }
+                });
+                
+                // Update active session to main if not set
+                if (!sessions[activeSession]) {
+                    activeSession = 'agent:main:main';
+                }
+                
+                saveSessionsToStorage();
+                updateSessionMeta(activeSession);
+                return data.sessions;
+            }
+        } catch (e) {
+            console.error('Failed to fetch sessions from gateway:', e);
+        }
+        return [];
+    }
+
+    async function loadGatewaySessionMessages(sessionKey) {
+        try {
+            const res = await fetch(`${API_BASE}/api/session/messages?sessionKey=${encodeURIComponent(sessionKey)}`);
+            const data = await res.json();
+            if (data.success && data.messages) {
+                if (sessions[sessionKey]) {
+                    sessions[sessionKey].hasTranscript = !data.missingTranscript;
+                    updateSessionMeta(sessionKey);
+                }
+                return data.messages.map(msg => ({
+                    type: msg.role === 'user' ? 'user' : msg.role === 'system' ? 'system' : 'ai',
+                    content: msg.content,
+                    time: msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+                }));
+            }
+        } catch (e) {
+            console.error('Failed to fetch session messages:', e);
+        }
+        return [];
+    }
+
+    function toggleSessionDropdown() {
+        const menu = document.getElementById('session-dropdown-menu');
+        menu.classList.toggle('show');
+        if (menu.classList.contains('show')) {
+            renderSessionList();
+            document.getElementById('session-search-input')?.focus();
+        }
+    }
+
+    async function renderSessionList(forceReload = false) {
+        if (forceReload) {
+            await fetchSessionsFromGateway();
+        } else {
+            await fetchSessionsFromGateway();
+        }
+        
+        const list = document.getElementById('session-list');
+        const searchValue = document.getElementById('session-search-input')?.value?.trim().toLowerCase() || '';
+        const sessionKeys = Object.keys(sessions)
+            .filter((key) => {
+                if (!searchValue) return true;
+                const label = `${sessions[key]?.label || ''} ${key} ${sessions[key]?.channel || ''}`.toLowerCase();
+                return label.includes(searchValue);
+            })
+            .sort((a, b) => (sessions[b]?.lastActive || 0) - (sessions[a]?.lastActive || 0));
+
+        if (!sessionKeys.length) {
+            list.innerHTML = '<div class="session-item"><span class="name">No sessions match your search.</span></div>';
+            return;
+        }
+        
+        list.innerHTML = sessionKeys.map(key => {
+            const s = sessions[key];
+            const displayName = s.label || key.split(':').pop() || key;
+            const channelIcon = getChannelIcon(s.channel);
+            const transcriptTag = s.hasTranscript === false ? '<span class="session-subtle">(live only)</span>' : '';
+            const cannotDelete = s.isMain || key === 'agent:main:main';
+            const age = formatSessionAge(s.lastActive);
+            return `
+                <div class="session-item ${key === activeSession ? 'active' : ''}" onclick="switchToSession('${key}')">
+                    <span class="name">${channelIcon} ${displayName} ${transcriptTag}</span>
+                    <span class="session-subtle">${age}</span>
+                    ${cannotDelete ? '' : `<button class="delete-btn" onclick="event.stopPropagation(); deleteSession('${key}')">✕</button>`}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function getChannelIcon(channel) {
+        switch (channel) {
+            case 'telegram': return '✈️';
+            case 'discord': return '🎮';
+            case 'whatsapp': return '📱';
+            case 'signal': return '🔒';
+            case 'webchat': return '💬';
+            default: return '💭';
+        }
+    }
+
+    async function switchToSession(sessionKey) {
+        // Save current session's messages first
+        saveCurrentSessionChat();
+        
+        // Stop polling for current session
+        stopSessionPolling();
+        
+        // Switch active session
+        activeSession = sessionKey;
+        
+        // Update UI
+        const displayName = sessions[sessionKey]?.label || sessionKey.split(':').pop() || sessionKey;
+        document.getElementById('current-session-name').textContent = displayName;
+        updateSessionMeta(sessionKey);
+        document.getElementById('session-dropdown-menu').classList.remove('show');
+        
+        // Clear current messages
+        const messagesContainer = document.getElementById('chat-messages');
+        messagesContainer.innerHTML = '<div class="loading">Loading messages...</div>';
+        
+        // Load session's chat history (from gateway or local)
+        await loadSessionChat(sessionKey);
+        
+        // Start polling for new messages
+        startSessionPolling(sessionKey);
+        
+        // Update localStorage
+        localStorage.setItem('clawdilla-active-session', sessionKey);
+        
+        console.log('Switched to session:', sessionKey);
+    }
+    
+    function startSessionPolling(sessionKey) {
+        // Poll for new messages every 5 seconds
+        sessionPollingInterval = setInterval(async () => {
+            if (activeSession !== sessionKey) {
+                stopSessionPolling();
+                return;
+            }
+            
+            const newMessages = await loadGatewaySessionMessages(sessionKey);
+            if (newMessages.length > lastKnownMessageCount) {
+                // New messages detected
+                console.log(`New messages detected in ${sessionKey}: ${newMessages.length - lastKnownMessageCount} new`);
+                
+                // Only add new messages that we don't already have
+                const currentCount = document.querySelectorAll('#chat-messages .chat-message').length;
+                if (newMessages.length > currentCount) {
+                    // Clear and reload all messages to ensure consistency
+                    await loadSessionChat(sessionKey);
+                }
+                lastKnownMessageCount = newMessages.length;
+            }
+        }, 5000); // Poll every 5 seconds
+    }
+    
+    function stopSessionPolling() {
+        if (sessionPollingInterval) {
+            clearInterval(sessionPollingInterval);
+            sessionPollingInterval = null;
+        }
+    }
+
+    async function loadSessionChat(sessionKey) {
+        const messagesContainer = document.getElementById('chat-messages');
+        messagesContainer.innerHTML = '';
+        
+        // Try to load from gateway first
+        if (sessions[sessionKey] && sessions[sessionKey].messages.length === 0) {
+            // Try loading from gateway transcript
+            const gatewayMessages = await loadGatewaySessionMessages(sessionKey);
+            if (gatewayMessages.length > 0) {
+                gatewayMessages.forEach(msg => {
+                    addChatMessage(msg.type, msg.content, false); // Don't save to storage yet
+                });
+                sessions[sessionKey].messages = gatewayMessages;
+                saveSessionsToStorage();
+                lastKnownMessageCount = gatewayMessages.length;
+                return;
+            }
+        }
+        
+        // Fall back to local storage
+        if (sessions[sessionKey] && sessions[sessionKey].messages.length > 0) {
+            sessions[sessionKey].messages.forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `chat-message ${msg.type}`;
+                const contentHtml = msg.type === 'ai' ? 
+                    `<div class="msg-content">${formatMessageContent(msg.content)}</div>` : 
+                    formatMessageContent(msg.content);
+                div.innerHTML = `${contentHtml}<div class="timestamp">${msg.time}</div>`;
+                messagesContainer.appendChild(div);
+            });
+            lastKnownMessageCount = sessions[sessionKey].messages.length;
+        }
+
+        if (!messagesContainer.children.length && sessions[sessionKey]?.hasTranscript === false) {
+            addChatMessage('system', 'This OpenClaw session is live-only right now, so there is no saved transcript to load yet.', false);
+        }
+        
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function createNewSession() {
+        const name = prompt('Enter new session name:');
+        if (!name || !name.trim()) return;
+        
+        const sessionKey = 'agent:main:custom:' + name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+        
+        if (sessions[sessionKey]) {
+            alert('Session already exists!');
+            return;
+        }
+        
+        sessions[sessionKey] = { messages: [], lastActive: Date.now(), label: name.trim(), channel: 'custom', hasTranscript: false, isMain: false };
+        saveSessionsToStorage();
+        
+        switchToSession(sessionKey);
+    }
+
+    function deleteSession(sessionKey) {
+        if (sessionKey === 'agent:main:main') {
+            alert('Cannot delete the main session!');
+            return;
+        }
+        
+        if (!confirm(`Delete session "${sessionKey}"? This cannot be undone.`)) return;
+        
+        delete sessions[sessionKey];
+        
+        if (activeSession === sessionKey) {
+            switchToSession('agent:main:main');
+        }
+        
+        saveSessionsToStorage();
+        renderSessionList();
+    }
+
+    function saveCurrentSessionChat() {
+        if (!sessions[activeSession]) {
+            sessions[activeSession] = { messages: [], lastActive: Date.now(), label: activeSession, channel: 'unknown' };
+        }
+        
+        const messagesContainer = document.getElementById('chat-messages');
+        const bubbles = messagesContainer.querySelectorAll('.chat-message');
+        const stored = [];
+        
+        bubbles.forEach(bubble => {
+            const isUser = bubble.classList.contains('user');
+            const isSystem = bubble.classList.contains('system');
+            const content = bubble.querySelector('.msg-content')?.innerText || 
+                           bubble.innerText.replace(/\d{2}:\d{2}$/, '').trim();
+            const timestamp = bubble.querySelector('.timestamp')?.textContent || '';
+            
+            if (content) {
+                stored.push({
+                    type: isUser ? 'user' : isSystem ? 'system' : 'ai',
+                    content: content,
+                    time: timestamp
+                });
+            }
+        });
+        
+        sessions[activeSession].messages = stored;
+        sessions[activeSession].lastActive = Date.now();
+    }
+
+    function saveSessionsToStorage() {
+        try {
+            localStorage.setItem('clawdilla-sessions', JSON.stringify(sessions));
+        } catch (e) {
+            console.error('Failed to save sessions:', e);
+        }
+    }
+
+    function loadSessionsFromStorage() {
+        try {
+            const stored = localStorage.getItem('clawdilla-sessions');
+            if (stored) {
+                sessions = JSON.parse(stored);
+            }
+        } catch (e) {
+            console.error('Failed to load sessions:', e);
+            sessions = {};
+        }
+        
+        // Ensure main session exists
+        if (!sessions['agent:main:main']) {
+            sessions['agent:main:main'] = { messages: [], lastActive: Date.now(), label: 'Main', channel: 'webchat', hasTranscript: true, isMain: true };
+        }
+        
+        // Load active session from storage
+        const savedActive = localStorage.getItem('clawdilla-active-session');
+        if (savedActive && sessions[savedActive]) {
+            activeSession = savedActive;
+        }
+        updateSessionMeta(activeSession);
+    }
+
+    // Override addChatMessage to save per-session
+    const originalAddChatMessage = addChatMessage;
+    addChatMessage = function(type, content, saveToStorage = true) {
+        const result = originalAddChatMessage(type, content);
+        
+        if (!saveToStorage) return result;
+        
+        // Save to current session
+        if (sessions[activeSession]) {
+            const messagesContainer = document.getElementById('chat-messages');
+            const lastBubble = messagesContainer.lastElementChild;
+            if (lastBubble) {
+                const isUser = lastBubble.classList.contains('user');
+                const isSystem = lastBubble.classList.contains('system');
+                const bubbleContent = lastBubble.querySelector('.msg-content')?.innerText || 
+                                     lastBubble.innerText.replace(/\d{2}:\d{2}$/, '').trim();
+                const timestamp = lastBubble.querySelector('.timestamp')?.textContent || '';
+                
+                if (bubbleContent && bubbleContent === content) {
+                    sessions[activeSession].messages.push({
+                        type: type,
+                        content: bubbleContent,
+                        time: timestamp
+                    });
+                    sessions[activeSession].lastActive = Date.now();
+                    saveSessionsToStorage();
+                }
+            }
+        }
+        return result;
+    };
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+        const dropdown = document.getElementById('session-dropdown');
+        if (dropdown && !dropdown.contains(e.target)) {
+            document.getElementById('session-dropdown-menu').classList.remove('show');
+        }
+    });
+    const MAX_STORED_MESSAGES = 100;
+
+    function saveChatToStorage() {
+        const messages = document.getElementById('chat-messages');
+        const bubbles = messages.querySelectorAll('.chat-message');
+        const stored = [];
+        
+        bubbles.forEach(bubble => {
+            const isUser = bubble.classList.contains('user');
+            const isSystem = bubble.classList.contains('system');
+            const isAi = bubble.classList.contains('ai');
+            const content = bubble.querySelector('.msg-content')?.innerText || 
+                           bubble.innerText.replace(/\d{2}:\d{2}$/, '').trim();
+            const timestamp = bubble.querySelector('.timestamp')?.textContent || '';
+            
+            if (content) {
+                stored.push({
+                    type: isUser ? 'user' : isSystem ? 'system' : 'ai',
+                    content: content,
+                    time: timestamp
+                });
+            }
+        });
+        
+        const toSave = stored.slice(-MAX_STORED_MESSAGES);
+        try {
+            localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(toSave));
+        } catch (e) {
+            console.error('Failed to save chat history:', e);
+        }
+    }
+
+    function loadChatFromStorage() {
+        try {
+            const stored = localStorage.getItem(CHAT_STORAGE_KEY);
+            if (!stored) return;
+            
+            const messages = JSON.parse(stored);
+            if (!Array.isArray(messages) || messages.length === 0) return;
+            
+            const messagesContainer = document.getElementById('chat-messages');
+            messagesContainer.innerHTML = '';
+            
+            messages.forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `chat-message ${msg.type}`;
+                const contentHtml = msg.type === 'ai' ? 
+                    `<div class="msg-content">${formatMessageContent(msg.content)}</div>` : 
+                    formatMessageContent(msg.content);
+                div.innerHTML = `${contentHtml}<div class="timestamp">${msg.time}</div>`;
+                messagesContainer.appendChild(div);
+            });
+            
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            return messages.length;
+        } catch (e) {
+            console.error('Failed to load chat history:', e);
+            return 0;
+        }
+    }
+
+    function clearChatHistory() {
+        try {
+            localStorage.removeItem(CHAT_STORAGE_KEY);
+            const messages = document.getElementById('chat-messages');
+            messages.innerHTML = '';
+            addChatMessage('system', 'Chat history cleared.');
+        } catch (e) {
+            console.error('Failed to clear chat history:', e);
+        }
+    }
+
+    function resetWorkspaceViews() {
+        currentPath = '';
+        openTabs = {};
+        activeTab = null;
+        memoryGraphLoaded = false;
+        renderTabs();
+        document.getElementById('welcome-screen').classList.remove('hidden');
+        document.getElementById('file-editor').classList.add('hidden');
+        document.getElementById('code-viewer').classList.add('hidden');
+    }
+
+    function setWorkspaceError(message = '') {
+        const errorEl = document.getElementById('workspace-error');
+        if (!errorEl) return;
+        if (!message) {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+            return;
+        }
+        errorEl.textContent = message;
+        errorEl.classList.remove('hidden');
+    }
+
+    function updateWorkspaceSummary() {
+        const active = getWorkspaceMeta() || { path: getActiveWorkspace(), name: 'Workspace' };
+        document.getElementById('active-workspace-name').textContent = active.name || 'Workspace';
+        document.getElementById('active-workspace-path').textContent = active.path || 'No workspace selected';
+        document.getElementById('active-workspace-pill').textContent = workspaceState.workspaces.length ? `${workspaceState.workspaces.length} saved` : 'default';
+        if (!currentPath) {
+            document.getElementById('breadcrumb').textContent = `📁 ${active.name || 'workspace'}`;
+            document.getElementById('breadcrumb').style.display = 'block';
+        }
+    }
+
+    function renderWorkspaceList() {
+        const list = document.getElementById('workspace-list');
+        if (!list) return;
+        const activePath = getActiveWorkspace();
+
+        if (!workspaceState.workspaces.length) {
+            list.innerHTML = '<div class="workspace-empty">No saved workspaces yet.</div>';
+            return;
+        }
+
+        list.innerHTML = workspaceState.workspaces.map((workspace) => {
+            const isActive = workspace.path === activePath;
+            return `
+                <div class="workspace-row${isActive ? ' active' : ''}">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <div class="workspace-row-name">${workspace.name || workspace.path}</div>
+                        ${isActive ? '<span class="workspace-active-tag">active</span>' : ''}
+                    </div>
+                    <div class="workspace-row-path">${workspace.path}</div>
+                    <div class="workspace-row-actions">
+                        ${isActive ? '<button class="workspace-mini-btn" disabled>Current</button>' : `<button class="workspace-mini-btn" onclick='switchWorkspace(${JSON.stringify(workspace.path)})'>Switch</button>`}
+                        <button class="workspace-mini-btn" onclick='renameWorkspace(${JSON.stringify(workspace.path)})'>Rename</button>
+                        ${workspaceState.workspaces.length > 1 ? `<button class="workspace-mini-btn" onclick='removeWorkspace(${JSON.stringify(workspace.path)})'>Remove</button>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function toggleWorkspaceManager(forceOpen) {
+        const panel = document.getElementById('workspace-manager');
+        if (!panel) return;
+        const shouldOpen = forceOpen === undefined ? panel.classList.contains('hidden') : !!forceOpen;
+        panel.classList.toggle('hidden', !shouldOpen);
+    }
+
+    async function refreshWorkspaceState(keepPanelOpen = false) {
+        try {
+            const data = await apiRequest('/api/workspaces');
+            workspaceState = {
+                ...workspaceState,
+                workspaces: data.workspaces || [],
+                activeWorkspace: data.activeWorkspace || '',
+                defaultWorkspace: APP_CONFIG.paths?.workspace || ''
+            };
+            updateWorkspaceSummary();
+            renderWorkspaceList();
+            if (keepPanelOpen) toggleWorkspaceManager(true);
+            setWorkspaceError('');
+        } catch (error) {
+            setWorkspaceError(error.message);
+        }
+    }
+
+    async function switchWorkspace(workspacePath) {
+        if (!workspacePath || workspacePath === getActiveWorkspace()) return;
+        try {
+            const data = await apiRequest('/api/workspaces/select', {
+                method: 'POST',
+                body: { path: workspacePath }
+            });
+            workspaceState = {
+                ...workspaceState,
+                workspaces: data.workspaces || [],
+                activeWorkspace: data.activeWorkspace || workspacePath
+            };
+            resetWorkspaceViews();
+            updateWorkspaceSummary();
+            renderWorkspaceList();
+            await loadFiles('');
+            addChatMessage('system', `Switched workspace to ${workspacePath}`);
+        } catch (error) {
+            setWorkspaceError(error.message);
+        }
+    }
+
+    async function addWorkspaceFromForm() {
+        const pathInput = document.getElementById('workspace-path-input');
+        const nameInput = document.getElementById('workspace-name-input');
+        const workspacePath = pathInput.value.trim();
+        const workspaceName = nameInput.value.trim();
+        if (!workspacePath) {
+            setWorkspaceError('Workspace path is required.');
+            return;
+        }
+
+        try {
+            const data = await apiRequest('/api/workspaces/add', {
+                method: 'POST',
+                body: { path: workspacePath, name: workspaceName }
+            });
+            workspaceState = {
+                ...workspaceState,
+                workspaces: data.workspaces || workspaceState.workspaces,
+                activeWorkspace: data.activeWorkspace || workspaceState.activeWorkspace
+            };
+            pathInput.value = '';
+            nameInput.value = '';
+            setWorkspaceError('');
+            updateWorkspaceSummary();
+            renderWorkspaceList();
+            addChatMessage('system', `Workspace saved: ${workspacePath}`);
+        } catch (error) {
+            setWorkspaceError(error.message);
+        }
+    }
+
+    async function renameWorkspace(workspacePath) {
+        const current = getWorkspaceMeta(workspacePath);
+        const nextName = prompt('Rename workspace', current?.name || '');
+        if (nextName === null) return;
+        try {
+            const data = await apiRequest('/api/workspaces/rename', {
+                method: 'POST',
+                body: { path: workspacePath, name: nextName }
+            });
+            workspaceState = {
+                ...workspaceState,
+                workspaces: data.workspaces || workspaceState.workspaces,
+                activeWorkspace: data.activeWorkspace || workspaceState.activeWorkspace
+            };
+            updateWorkspaceSummary();
+            renderWorkspaceList();
+        } catch (error) {
+            setWorkspaceError(error.message);
+        }
+    }
+
+    async function removeWorkspace(workspacePath) {
+        if (!confirm(`Remove workspace?\n\n${workspacePath}`)) return;
+        try {
+            const previousActive = getActiveWorkspace();
+            const data = await apiRequest('/api/workspaces/remove', {
+                method: 'POST',
+                body: { path: workspacePath }
+            });
+            workspaceState = {
+                ...workspaceState,
+                workspaces: data.workspaces || [],
+                activeWorkspace: data.activeWorkspace || ''
+            };
+            updateWorkspaceSummary();
+            renderWorkspaceList();
+            if (previousActive !== workspaceState.activeWorkspace) {
+                resetWorkspaceViews();
+                await loadFiles('');
+            }
+        } catch (error) {
+            setWorkspaceError(error.message);
+        }
+    }
+
+    function queueWorkspaceSuggestions() {
+        clearTimeout(workspaceSuggestionTimer);
+        workspaceSuggestionTimer = setTimeout(loadWorkspaceSuggestions, 200);
+    }
+
+    async function loadWorkspaceSuggestions() {
+        const input = document.getElementById('workspace-path-input');
+        const datalist = document.getElementById('workspace-path-options');
+        if (!input || !datalist) return;
+        try {
+            const data = await apiRequest('/api/workspace/suggestions', {
+                params: { prefix: input.value.trim() }
+            });
+            datalist.innerHTML = (data.suggestions || []).map((suggestion) => `<option value="${suggestion}"></option>`).join('');
+        } catch (error) {
+            console.warn('Workspace suggestions failed:', error.message);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await initConfig();
+        workspaceState = {
+            ...workspaceState,
+            ...(APP_CONFIG.workspaceState || {}),
+            defaultWorkspace: APP_CONFIG.paths?.workspace || ''
+        };
+        await refreshWorkspaceState();
+        await loadWorkspaceSuggestions();
+        await loadFiles(currentPath);
+        loadSkills();
+        connectGateway(); // Connect to OpenClaw Gateway
+        
+        // Load sessions from localStorage
+        loadSessionsFromStorage();
+        await fetchSessionsFromGateway();
+        
+        // Load chat for active session
+        loadSessionChat(activeSession).then(() => {
+            // Start polling for the active session
+            startSessionPolling(activeSession);
+        });
+        document.getElementById('current-session-name').textContent = sessions[activeSession]?.label || activeSession.split(':').pop() || activeSession;
+        
+        // Auto-scroll chat
+        const chatMessages = document.getElementById('chat-messages');
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+
+    // ============== File Explorer ==============
+    async function loadFiles(path = '') {
+        const fileList = document.getElementById('file-list');
+        fileList.innerHTML = '<div class="loading">Loading...</div>';
+        
+        try {
+            const data = await apiRequest('/api/files', {
+                params: withWorkspaceParam({ path })
+            });
+            
+            currentPath = path;
+            const active = getWorkspaceMeta() || { name: 'workspace' };
+            document.getElementById('breadcrumb').textContent = path ? `📁 ${path}` : `📁 ${active.name || 'workspace'}`;
+            document.getElementById('breadcrumb').style.display = 'block';
+            
+            fileList.innerHTML = '';
+            
+            if (path) {
+                const parentItem = document.createElement('div');
+                parentItem.className = 'file-item';
+                parentItem.innerHTML = '<span class="file-icon">⬆️</span><span class="file-name">..</span>';
+                parentItem.onclick = () => navigateUp();
+                fileList.appendChild(parentItem);
+            }
+            
+            const sorted = [...data.files].sort((a, b) => {
+                if (a.type === b.type) return a.name.localeCompare(b.name);
+                return a.type === 'directory' ? -1 : 1;
+            });
+            
+            sorted.forEach(file => {
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                const icon = file.type === 'directory' ? '📁' : getFileIcon(file.name);
+                item.innerHTML = `
+                    <div class="file-item-main">
+                        <span class="file-icon">${icon}</span>
+                        <span class="file-name">${file.name}</span>
+                    </div>
+                    <div class="file-item-actions">
+                        <button class="file-action-btn" onclick="event.stopPropagation(); renameExplorerItem(${JSON.stringify(file.path)}, ${JSON.stringify(file.name)})">Rename</button>
+                        <button class="file-action-btn" onclick="event.stopPropagation(); deleteExplorerItem(${JSON.stringify(file.path)}, ${JSON.stringify(file.type)})">Delete</button>
+                    </div>
+                `;
+                item.onclick = () => handleFileClick(file);
+                fileList.appendChild(item);
+            });
+        } catch (error) {
+            fileList.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+        }
+    }
+
+    function getFileExtension(filename = '') {
+        return filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
+    }
+
+    function isImageFile(filename = '') {
+        return IMAGE_EXTENSIONS.includes(getFileExtension(filename));
+    }
+
+    function getFileIcon(filename) {
+        const ext = getFileExtension(filename);
+        const icons = {
+            'js': '📜', 'json': '📋', 'md': '📝', 'html': '🌐', 'css': '🎨',
+            'py': '🐍', 'txt': '📄', 'sh': '💻', 'yml': '⚙️', 'yaml': '⚙️',
+            'png': '🖼️', 'jpg': '🖼️', 'jpeg': '🖼️', 'gif': '🖼️', 'webp': '🖼️',
+            'bmp': '🖼️', 'svg': '🖼️'
+        };
+        return icons[ext] || '📄';
+    }
+
+    function handleFileClick(file) {
+        if (file.type === 'directory') {
+            loadFiles(file.path);
+        } else {
+            openFile(file.path);
+        }
+    }
+
+    function navigateUp() {
+        const parts = currentPath.split('/').filter(p => p);
+        parts.pop();
+        loadFiles(parts.join('/'));
+    }
+
+    function refreshFiles() { loadFiles(currentPath); }
+
+    function joinExplorerPath(basePath, nextPart) {
+        const left = String(basePath || '').replace(/\/+$/g, '');
+        const right = String(nextPart || '').replace(/^\/+/, '');
+        if (!left) return right;
+        if (!right) return left;
+        return `${left}/${right}`;
+    }
+
+    function parentExplorerPath(targetPath = '') {
+        const parts = String(targetPath).split('/').filter(Boolean);
+        parts.pop();
+        return parts.join('/');
+    }
+
+    function refreshFilesAfterMutation(preferredPath = currentPath) {
+        const normalized = String(preferredPath || '').replace(/^\/+|\/+$/g, '');
+        return loadFiles(normalized);
+    }
+
+    async function createNewFile() {
+        const name = prompt('New file path', currentPath ? `${currentPath}/` : '');
+        if (!name || !name.trim()) return;
+        const targetPath = name.trim().replace(/^\/+/, '');
+        try {
+            await apiRequest('/api/file/create', {
+                method: 'POST',
+                body: { ...withWorkspaceParam({ path: targetPath }), content: '' }
+            });
+            await refreshFilesAfterMutation(parentExplorerPath(targetPath));
+            await openFile(targetPath);
+            addChatMessage('system', `Created file: ${targetPath}`);
+        } catch (error) {
+            alert('Create file failed: ' + error.message);
+        }
+    }
+
+    async function createNewFolder() {
+        const name = prompt('New folder path', currentPath ? `${currentPath}/` : '');
+        if (!name || !name.trim()) return;
+        const targetPath = name.trim().replace(/^\/+/, '');
+        try {
+            await apiRequest('/api/file/mkdir', {
+                method: 'POST',
+                body: withWorkspaceParam({ path: targetPath })
+            });
+            await refreshFilesAfterMutation(parentExplorerPath(targetPath));
+            addChatMessage('system', `Created folder: ${targetPath}`);
+        } catch (error) {
+            alert('Create folder failed: ' + error.message);
+        }
+    }
+
+    function renameOpenTabsForPath(oldPath, newPath) {
+        const nextTabs = {};
+        let nextActive = activeTab;
+        Object.entries(openTabs).forEach(([tabPath, tab]) => {
+            if (tabPath === oldPath || tabPath.startsWith(oldPath + '/')) {
+                const suffix = tabPath.slice(oldPath.length);
+                const updatedPath = `${newPath}${suffix}`;
+                nextTabs[updatedPath] = {
+                    ...tab,
+                    path: updatedPath,
+                    name: updatedPath.split('/').pop(),
+                    imageUrl: tab.type === 'image'
+                        ? buildApiUrl('/api/file/raw', withWorkspaceParam({ path: updatedPath })).toString()
+                        : tab.imageUrl
+                };
+                if (nextActive === tabPath) nextActive = updatedPath;
+            } else {
+                nextTabs[tabPath] = tab;
+            }
+        });
+        openTabs = nextTabs;
+        activeTab = nextActive;
+        renderTabs();
+    }
+
+    function closeOpenTabsForPath(targetPath) {
+        Object.keys(openTabs).forEach((tabPath) => {
+            if (tabPath === targetPath || tabPath.startsWith(targetPath + '/')) {
+                delete openTabs[tabPath];
+            }
+        });
+        if (activeTab && !openTabs[activeTab]) {
+            const remaining = Object.keys(openTabs);
+            activeTab = remaining.length ? remaining[remaining.length - 1] : null;
+        }
+        renderTabs();
+        if (activeTab) {
+            activateTab(activeTab);
+        } else {
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            document.getElementById('file-editor').classList.add('hidden');
+            document.getElementById('code-viewer').classList.add('hidden');
+        }
+    }
+
+    async function renameExplorerItem(filePath, currentName = '') {
+        const suggested = currentName || filePath.split('/').pop() || filePath;
+        const input = prompt('Rename item', suggested);
+        if (input === null) return;
+        const trimmed = input.trim();
+        if (!trimmed) return;
+        const nextPath = trimmed.includes('/') ? trimmed.replace(/^\/+/, '') : joinExplorerPath(parentExplorerPath(filePath), trimmed);
+        if (nextPath === filePath) return;
+        try {
+            await apiRequest('/api/file/rename', {
+                method: 'POST',
+                body: withWorkspaceParam({ oldPath: filePath, newPath: nextPath })
+            });
+            renameOpenTabsForPath(filePath, nextPath);
+            await refreshFilesAfterMutation(parentExplorerPath(nextPath));
+            addChatMessage('system', `Renamed: ${filePath} → ${nextPath}`);
+        } catch (error) {
+            alert('Rename failed: ' + error.message);
+        }
+    }
+
+    async function deleteExplorerItem(filePath, type = 'file') {
+        const label = type === 'directory' ? 'folder' : 'file';
+        if (!confirm(`Delete ${label}?\n\n${filePath}`)) return;
+        try {
+            const url = buildApiUrl('/api/file', withWorkspaceParam({ path: filePath }));
+            const response = await fetch(url, { method: 'DELETE' });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || `Delete failed (${response.status})`);
+            }
+            closeOpenTabsForPath(filePath);
+            await refreshFilesAfterMutation(parentExplorerPath(filePath));
+            addChatMessage('system', `Deleted ${label}: ${filePath}`);
+        } catch (error) {
+            alert('Delete failed: ' + error.message);
+        }
+    }
+
+    // ============== File Tabs ==============
+    async function openFile(filePath) {
+        if (openTabs[filePath]) {
+            activateTab(filePath);
+            return;
+        }
+
+        const name = filePath.split('/').pop();
+        const imageFile = isImageFile(name);
+        
+        try {
+            if (imageFile) {
+                const imageUrl = buildApiUrl('/api/file/raw', withWorkspaceParam({ path: filePath })).toString();
+                openTabs[filePath] = {
+                    name,
+                    path: filePath,
+                    content: '',
+                    modified: false,
+                    type: 'image',
+                    imageUrl,
+                };
+            } else {
+                const data = await apiRequest('/api/file/read', {
+                    params: withWorkspaceParam({ path: filePath })
+                });
+
+                openTabs[filePath] = {
+                    name,
+                    path: filePath,
+                    content: data.content,
+                    modified: false,
+                    type: 'text'
+                };
+            }
+            
+            renderTabs();
+            activateTab(filePath);
+        } catch (error) {
+            alert('Error opening file: ' + error.message);
+        }
+    }
+
+    function renderTabs() {
+        const tabBar = document.getElementById('tab-bar');
+        tabBar.innerHTML = '';
+        
+        Object.keys(openTabs).forEach(path => {
+            const tab = openTabs[path];
+            const tabEl = document.createElement('div');
+            tabEl.className = 'tab' + (activeTab === path ? ' active' : '');
+            tabEl.innerHTML = `
+                <span>${getFileIcon(tab.name)} ${tab.name}</span>
+                ${tab.type === 'image' ? '' : `<span id="edit-mode-btn" onclick="event.stopPropagation(); toggleEditMode()" style="cursor:pointer; padding:2px 6px; font-size:10px; background:var(--accent-blue); border-radius:4px; margin-left:8px;">${isCodeReadMode ? 'Edit' : 'Save'}</span>`}
+                <span class="tab-close" onclick="event.stopPropagation(); closeTab('${path}')">✕</span>
+            `;
+            tabEl.onclick = () => activateTab(path);
+            tabBar.appendChild(tabEl);
+        });
+    }
+
+    function activateTab(path) {
+        activeTab = path;
+        const tab = openTabs[path];
+
+        document.getElementById('welcome-screen').classList.add('hidden');
+        document.getElementById('graph-view').classList.add('hidden');
+        const editor = document.getElementById('file-editor');
+        const codeViewer = document.getElementById('code-viewer');
+        const imageViewer = document.getElementById('image-viewer');
+        const searchBar = codeViewer.querySelector('.search-bar');
+
+        Array.from(codeViewer.children).forEach(child => {
+            if (child !== searchBar && child !== imageViewer) {
+                codeViewer.removeChild(child);
+            }
+        });
+
+        const ext = getFileExtension(tab.name);
+        const lines = (tab.content || '').split('\n');
+
+        isCodeReadMode = true;
+        editor.classList.add('hidden');
+        codeViewer.classList.remove('hidden');
+        imageViewer.classList.add('hidden');
+
+        if (tab.type === 'image') {
+            if (searchBar) searchBar.classList.add('hidden');
+            imageViewer.innerHTML = `
+                <div class="image-viewer-header">
+                    <span>Image preview</span>
+                    <span>${tab.name}</span>
+                </div>
+                <div class="image-stage">
+                    <img src="${tab.imageUrl}" alt="${tab.name}" loading="lazy" />
+                </div>
+            `;
+            imageViewer.classList.remove('hidden');
+            renderTabs();
+            return;
+        }
+
+        if (searchBar) searchBar.classList.remove('hidden');
+
+        const editorContainer = document.createElement('div');
+        editorContainer.className = 'editor-container';
+
+        const lineNums = document.createElement('div');
+        lineNums.className = 'line-numbers';
+        lineNums.innerText = lines.map((_, i) => i + 1).join('\n');
+
+        const codeContent = document.createElement('div');
+        codeContent.className = 'code-content';
+
+        const langMap = {
+            py: 'python', js: 'javascript', ts: 'typescript', jsx: 'jsx', tsx: 'tsx',
+            java: 'java', cpp: 'cpp', c: 'c', cs: 'csharp', go: 'go', rs: 'rust',
+            php: 'php', rb: 'ruby', sh: 'bash', sql: 'sql', json: 'json',
+            yml: 'yaml', yaml: 'yaml', toml: 'toml', ini: 'ini', md: 'markdown'
+        };
+        const lang = langMap[ext] || 'clike';
+        const escaped = (tab.content || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
+        codeContent.innerHTML = `<pre class="language-${lang}"><code class="language-${lang}">${escaped}</code></pre>`;
+
+        editorContainer.appendChild(lineNums);
+        editorContainer.appendChild(codeContent);
+        codeViewer.appendChild(editorContainer);
+
+        if (window.Prism && window.Prism.highlightElement) {
+            const codeEl = codeContent.querySelector('code');
+            if (codeEl) {
+                Prism.highlightElement(codeEl);
+            }
+        } else if (window.Prism) {
+            Prism.highlightAllUnder(codeViewer);
+        }
+
+        editorContainer.onscroll = () => {
+            lineNums.scrollTop = editorContainer.scrollTop;
+        };
+
+        renderTabs();
+    }
+
+    function closeTab(path) {
+        delete openTabs[path];
+        if (activeTab === path) {
+            const remaining = Object.keys(openTabs);
+            activeTab = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+        }
+        renderTabs();
+        
+        if (activeTab) {
+            activateTab(activeTab);
+        } else {
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            document.getElementById('file-editor').classList.add('hidden');
+            document.getElementById('code-viewer').classList.add('hidden');
+        }
+    }
+
+    async function saveCurrentFile() {
+        if (!activeTab) return;
+        if (openTabs[activeTab]?.type === 'image') {
+            addChatMessage('system', `Image preview is read-only: ${activeTab}`);
+            return;
+        }
+
+        let content = '';
+        if (isCodeReadMode) {
+            content = openTabs[activeTab].content;
+        } else {
+            content = document.getElementById('file-editor').innerText;
+            openTabs[activeTab].content = content;
+        }
+        
+        try {
+            const data = await apiRequest('/api/file/write', {
+                method: 'POST',
+                body: { ...withWorkspaceParam({ path: activeTab }), content }
+            });
+            
+            addChatMessage('system', `File saved: ${activeTab}`);
+        } catch (error) {
+            addChatMessage('error', `Save failed: ${error.message}`);
+        }
+    }
+
+    function toggleEditMode() {
+        if (!activeTab) return;
+        if (openTabs[activeTab]?.type === 'image') return;
+
+        const editor = document.getElementById('file-editor');
+        const codeViewer = document.getElementById('code-viewer');
+
+        if (isCodeReadMode) {
+            editor.innerText = openTabs[activeTab].content;
+            editor.classList.remove('hidden');
+            codeViewer.classList.add('hidden');
+            isCodeReadMode = false;
+        } else {
+            openTabs[activeTab].content = editor.innerText;
+            saveCurrentFile();
+            activateTab(activeTab);
+            isCodeReadMode = true;
+        }
+        renderTabs();
+    }
+
+    // ============== Memory Graph ==============
+    async function loadMemoryGraph(forceRefresh = false) {
+        if (memoryGraphLoaded && !forceRefresh) return;
+
+        const empty = document.getElementById('graph-empty');
+        const svg = document.getElementById('graph-svg');
+        empty.textContent = 'Loading memory graph...';
+        empty.classList.remove('hidden');
+        svg.innerHTML = '';
+
+        try {
+            const data = await apiRequest('/api/memory/graph', {
+                params: withWorkspaceParam()
+            });
+            renderMemoryGraph(data.nodes || [], data.links || []);
+            memoryGraphLoaded = true;
+        } catch (error) {
+            empty.textContent = `Failed to load memory graph: ${error.message}`;
+            empty.classList.remove('hidden');
+        }
+    }
+
+    function renderMemoryGraph(nodes, links) {
+        const svg = document.getElementById('graph-svg');
+        const empty = document.getElementById('graph-empty');
+        svg.innerHTML = '';
+
+        if (!nodes.length) {
+            empty.textContent = 'No memory notes found yet.';
+            empty.classList.remove('hidden');
+            return;
+        }
+
+        empty.classList.add('hidden');
+
+        const width = 1000;
+        const height = 700;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const nodeMap = new Map();
+
+        nodes.forEach((node, index) => {
+            const angle = (index / Math.max(nodes.length, 1)) * Math.PI * 2;
+            const radius = 180 + (index % 5) * 35;
+            node.x = centerX + Math.cos(angle) * radius;
+            node.y = centerY + Math.sin(angle) * radius;
+            node.vx = 0;
+            node.vy = 0;
+            nodeMap.set(node.path, node);
+        });
+
+        const viewport = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        viewport.setAttribute('id', 'graph-viewport');
+        const linkLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        const nodeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        viewport.appendChild(linkLayer);
+        viewport.appendChild(nodeLayer);
+        svg.appendChild(viewport);
+
+        const linkEls = links.map(link => {
+            const source = nodeMap.get(link.source);
+            const target = nodeMap.get(link.target);
+            if (!source || !target) return null;
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('stroke', '#3e3e42');
+            line.setAttribute('stroke-opacity', '0.75');
+            line.setAttribute('stroke-width', '1.2');
+            linkLayer.appendChild(line);
+            return { line, source, target };
+        }).filter(Boolean);
+
+        const nodeEls = nodes.map(node => {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.style.cursor = 'pointer';
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('r', node.group === 'index' ? '14' : '11');
+            circle.setAttribute('fill', GRAPH_COLORS[node.group] || GRAPH_COLORS.memory);
+            circle.setAttribute('stroke', '#1e1e1e');
+            circle.setAttribute('stroke-width', '2');
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('fill', '#cccccc');
+            text.setAttribute('font-size', '12');
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('dy', '-18');
+            text.textContent = node.label;
+
+            const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+            title.textContent = `${node.path}\nClick to open`;
+
+            g.appendChild(circle);
+            g.appendChild(text);
+            g.appendChild(title);
+            g.addEventListener('click', () => openFile(node.path));
+            nodeLayer.appendChild(g);
+            return { g, node };
+        });
+
+        const repulsion = 4200;
+        const springLength = 110;
+        const springStrength = 0.0018;
+        const centering = 0.0015;
+        const damping = 0.92;
+
+        for (let step = 0; step < 220; step++) {
+            for (let i = 0; i < nodes.length; i++) {
+                const a = nodes[i];
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const b = nodes[j];
+                    let dx = a.x - b.x;
+                    let dy = a.y - b.y;
+                    let dist2 = dx * dx + dy * dy + 0.01;
+                    let force = repulsion / dist2;
+                    let dist = Math.sqrt(dist2);
+                    dx /= dist;
+                    dy /= dist;
+                    a.vx += dx * force;
+                    a.vy += dy * force;
+                    b.vx -= dx * force;
+                    b.vy -= dy * force;
+                }
+            }
+
+            for (const link of linkEls) {
+                const dx = link.target.x - link.source.x;
+                const dy = link.target.y - link.source.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const stretch = dist - springLength;
+                const fx = (dx / dist) * stretch * springStrength;
+                const fy = (dy / dist) * stretch * springStrength;
+                link.source.vx += fx;
+                link.source.vy += fy;
+                link.target.vx -= fx;
+                link.target.vy -= fy;
+            }
+
+            for (const node of nodes) {
+                node.vx += (centerX - node.x) * centering;
+                node.vy += (centerY - node.y) * centering;
+                node.vx *= damping;
+                node.vy *= damping;
+                node.x += node.vx;
+                node.y += node.vy;
+                node.x = Math.max(40, Math.min(width - 40, node.x));
+                node.y = Math.max(40, Math.min(height - 40, node.y));
+            }
+        }
+
+        for (const link of linkEls) {
+            link.line.setAttribute('x1', link.source.x);
+            link.line.setAttribute('y1', link.source.y);
+            link.line.setAttribute('x2', link.target.x);
+            link.line.setAttribute('y2', link.target.y);
+        }
+
+        for (const { g, node } of nodeEls) {
+            g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+        }
+
+        attachGraphInteractions();
+        resetGraphZoom();
+    }
+
+    function updateGraphTransform() {
+        const viewport = document.getElementById('graph-viewport');
+        const label = document.getElementById('graph-zoom-label');
+        if (!viewport) return;
+        viewport.setAttribute('transform', `translate(${graphTransform.x} ${graphTransform.y}) scale(${graphTransform.scale})`);
+        if (label) {
+            label.textContent = `${Math.round(graphTransform.scale * 100)}%`;
+        }
+    }
+
+    function setGraphScale(nextScale, anchorX = 500, anchorY = 350) {
+        const clampedScale = Math.max(graphTransform.minScale, Math.min(graphTransform.maxScale, nextScale));
+        const scaleRatio = clampedScale / graphTransform.scale;
+        graphTransform.x = anchorX - (anchorX - graphTransform.x) * scaleRatio;
+        graphTransform.y = anchorY - (anchorY - graphTransform.y) * scaleRatio;
+        graphTransform.scale = clampedScale;
+        updateGraphTransform();
+    }
+
+    function zoomGraphIn() {
+        setGraphScale(graphTransform.scale * 1.2);
+    }
+
+    function zoomGraphOut() {
+        setGraphScale(graphTransform.scale / 1.2);
+    }
+
+    function resetGraphZoom() {
+        graphTransform.scale = 1;
+        graphTransform.x = 0;
+        graphTransform.y = 0;
+        updateGraphTransform();
+    }
+
+    function attachGraphInteractions() {
+        const stage = document.getElementById('graph-stage');
+        const svg = document.getElementById('graph-svg');
+        if (!stage || !svg || stage.dataset.zoomBound === 'true') return;
+
+        stage.dataset.zoomBound = 'true';
+
+        stage.addEventListener('wheel', (event) => {
+            event.preventDefault();
+            const rect = svg.getBoundingClientRect();
+            const viewBox = svg.viewBox.baseVal;
+            const anchorX = ((event.clientX - rect.left) / rect.width) * viewBox.width + viewBox.x;
+            const anchorY = ((event.clientY - rect.top) / rect.height) * viewBox.height + viewBox.y;
+            const zoomFactor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+            setGraphScale(graphTransform.scale * zoomFactor, anchorX, anchorY);
+        }, { passive: false });
+
+        stage.addEventListener('mousedown', (event) => {
+            if (event.button !== 0) return;
+            graphPanState = { startX: event.clientX, startY: event.clientY, originX: graphTransform.x, originY: graphTransform.y };
+            stage.classList.add('dragging');
+        });
+
+        window.addEventListener('mousemove', (event) => {
+            if (!graphPanState) return;
+            graphTransform.x = graphPanState.originX + (event.clientX - graphPanState.startX);
+            graphTransform.y = graphPanState.originY + (event.clientY - graphPanState.startY);
+            updateGraphTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+            graphPanState = null;
+            stage.classList.remove('dragging');
+        });
+    }
+
+    // ============== View Switching ==============
+    async function showView(view, event) {
+        document.querySelectorAll('.side-btn').forEach(btn => btn.classList.remove('active'));
+        if (event?.currentTarget) event.currentTarget.classList.add('active');
+
+        const explorer = document.getElementById('explorer-panel');
+        const welcome = document.getElementById('welcome-screen');
+        const graphView = document.getElementById('graph-view');
+        const fileEditor = document.getElementById('file-editor');
+        const codeViewer = document.getElementById('code-viewer');
+
+        explorer.style.display = 'flex';
+        graphView.classList.add('hidden');
+
+        if (view === 'graph') {
+            explorer.style.display = 'none';
+            welcome.classList.add('hidden');
+            fileEditor.classList.add('hidden');
+            codeViewer.classList.add('hidden');
+            graphView.classList.remove('hidden');
+            await loadMemoryGraph();
+            return;
+        }
+
+        if (view === 'ai') {
+            explorer.style.display = 'none';
+        }
+
+        if (!activeTab) {
+            welcome.classList.remove('hidden');
+            fileEditor.classList.add('hidden');
+            codeViewer.classList.add('hidden');
+        } else {
+            activateTab(activeTab);
+        }
+    }
+
+    // ============== Chat Functions ==============
+    function addChatMessage(type, content) {
+        hideThinkingIndicator();
+        
+        const messages = document.getElementById('chat-messages');
+        
+        const now = new Date();
+        const time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        
+        const msg = document.createElement('div');
+        msg.className = `chat-message ${type}`;
+        
+        // Wrap content in a div for streaming updates
+        const contentHtml = type === 'ai' ? 
+            `<div class="msg-content">${formatMessageContent(content)}</div>` : 
+            formatMessageContent(content);
+        
+        msg.innerHTML = `${contentHtml}<div class="timestamp">${time}</div>`;
+        messages.appendChild(msg);
+        messages.scrollTop = messages.scrollHeight;
+        
+        // Track AI message for updates
+        if (type === 'ai') {
+            currentAiMsgEl = msg;
+            currentAiMsgContent = content;
+        }
+        
+        return msg;
+    }
+
+    function sendChatMessage() {
+        if (sendLock) return;
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim();
+        
+        if (!message) return;
+        
+        sendLock = true;
+        input.value = '';
+        sendChatToGateway(message);
+        
+        // Release lock after 3 seconds to prevent permanent lock on error
+        setTimeout(() => { sendLock = false; }, 3000);
+    }
+
+    function confirmAction(action) {
+        const actionText = action || document.getElementById('chat-input').value.trim() || 'Execute suggested action';
+        
+        document.getElementById('chat-input').value = actionText;
+        sendChatToGateway('Execute: ' + actionText);
+    }
+
+    // ============== Skills ==============
+    // ============== Model Selection ==============
+    let selectedModel = null;
+    let availableModels = [];
+
+    async function loadModels() {
+        try {
+            // Fetch config to get model list
+            const config = await sendGatewayRequest('config.get', {});
+            const modelList = document.getElementById('model-list');
+            
+            if (config && config.agents && config.agents.defaults && config.agents.defaults.models) {
+                const models = config.agents.defaults.models;
+                availableModels = Object.keys(models).map(key => ({
+                    id: key,
+                    name: models[key].alias || key,
+                    ...models[key]
+                }));
+                
+                // Also add primary model if different
+                if (config.agents.defaults.model) {
+                    const primary = config.agents.defaults.model;
+                    if (!availableModels.find(m => m.id === primary)) {
+                        availableModels.unshift({ id: primary, name: primary });
+                    }
+                    if (!selectedModel) selectedModel = primary;
+                }
+            } else {
+                // Fallback to common models
+                availableModels = [
+                    { id: 'anthropic/claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
+                    { id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+                    { id: 'openai/gpt-4o', name: 'GPT-4o' }
+                ];
+                if (!selectedModel) selectedModel = availableModels[0].id;
+            }
+            
+            renderModelList();
+        } catch (e) {
+            console.error('Failed to load models:', e);
+            document.getElementById('model-list').innerHTML = 
+                '<div style="padding:10px;font-size:11px;color:var(--text-dim);">Using default models</div>';
+            // Fallback
+            availableModels = [
+                { id: 'anthropic/claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
+                { id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+                { id: 'openai/gpt-4o', name: 'GPT-4o' }
+            ];
+            renderModelList();
+        }
+    }
+
+    function renderModelList() {
+        const modelList = document.getElementById('model-list');
+        modelList.innerHTML = availableModels.map(model => `
+            <div class="model-option ${selectedModel === model.id ? 'selected' : ''}" 
+                 onclick="selectModel('${model.id}')">
+                <span>${model.name}</span>
+                ${selectedModel === model.id ? '<span class="check">✓</span>' : ''}
+            </div>
+        `).join('');
+        
+        // Update button text
+        const currentModel = availableModels.find(m => m.id === selectedModel);
+        if (currentModel) {
+            document.getElementById('current-model').textContent = 
+                currentModel.name.length > 12 ? currentModel.name.substring(0, 12) + '...' : currentModel.name;
+        }
+    }
+
+    function selectModel(modelId) {
+        selectedModel = modelId;
+        renderModelList();
+        toggleModelDropdown();
+        addChatMessage('system', `Model switched to: ${modelId}`);
+    }
+
+    function toggleModelDropdown() {
+        const dropdown = document.getElementById('model-dropdown');
+        const attachDropdown = document.getElementById('attach-dropdown');
+        attachDropdown.classList.remove('show');
+        dropdown.classList.toggle('show');
+        if (dropdown.classList.contains('show')) {
+            loadModels();
+        }
+    }
+
+    // ============== File Attachment ==============
+    let attachedFiles = [];
+
+    function toggleAttachDropdown() {
+        const dropdown = document.getElementById('attach-dropdown');
+        const modelDropdown = document.getElementById('model-dropdown');
+        modelDropdown.classList.remove('show');
+        dropdown.classList.toggle('show');
+    }
+
+    function handleFileAttach(event) {
+        const files = event.target.files;
+        for (let file of files) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                attachedFiles.push({
+                    name: file.name,
+                    content: e.target.result,
+                    type: file.type
+                });
+                renderAttachedFiles();
+            };
+            reader.readAsDataURL(file);
+        }
+        event.target.value = '';
+    }
+
+    async function attachWorkspaceFile() {
+        // Show file browser in chat area
+        const filePath = prompt('Enter workspace file path (e.g., SOUL.md):');
+        if (!filePath) return;
+        
+        try {
+            const data = await apiRequest('/api/file/read', {
+                params: withWorkspaceParam({ path: filePath })
+            });
+            attachedFiles.push({
+                name: filePath.split('/').pop(),
+                content: data.content,
+                type: 'text/plain'
+            });
+            renderAttachedFiles();
+            addChatMessage('system', `Attached: ${filePath}`);
+        } catch (e) {
+            addChatMessage('error', `Error: ${e.message}`);
+        }
+    }
+
+    function removeAttachedFile(index) {
+        attachedFiles.splice(index, 1);
+        renderAttachedFiles();
+    }
+
+    function renderAttachedFiles() {
+        const container = document.getElementById('attached-files');
+        container.innerHTML = attachedFiles.map((file, i) => `
+            <div class="attached-file">
+                <span>📎</span>
+                <span>${file.name}</span>
+                <span class="remove" onclick="removeAttachedFile(${i})">✕</span>
+            </div>
+        `).join('');
+    }
+
+    // ============== Download Chat ==============
+    function downloadChatHistory() {
+        const messages = document.getElementById('chat-messages');
+        const bubbles = messages.querySelectorAll('.chat-message');
+        
+        let content = 'OpenClaw Chat History\n';
+        content += '========================\n';
+        content += `Exported: ${new Date().toISOString()}\n\n`;
+        
+        bubbles.forEach(bubble => {
+            const isUser = bubble.classList.contains('user');
+            const sender = isUser ? 'You' : 'clawdilla';
+            const text = bubble.innerText.replace(/\n(\d{2}:\d{2})$/, ' [$1]');
+            content += `[${sender}] ${text}\n\n`;
+        });
+        
+        // Download as file
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `clawdilla-chat-${Date.now()}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        
+        addChatMessage('system', 'Chat history downloaded');
+    }
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.chat-toolbar')) {
+            document.getElementById('model-dropdown').classList.remove('show');
+            document.getElementById('attach-dropdown').classList.remove('show');
+        }
+    });
+
+    async function loadSkills() {
+        try {
+            const res = await fetch(`${API_BASE}/api/skills`);
+            const data = await res.json();
+            if (data.success) {
+                console.log('Loaded', data.skills.length, 'skills');
+            }
+        } catch (e) {
+            console.log('Skills API not available');
+        }
+    }
+
+    // ============== Resizable Splitter ==============
+    const splitter = document.getElementById('splitter');
+    const editorPanel = document.getElementById('editor-panel');
+    const chatPanel = document.getElementById('chat-panel');
+    const container = document.querySelector('.center-right-container');
+
+    splitter.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        splitter.classList.add('dragging');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        
+        const containerRect = container.getBoundingClientRect();
+        const splitterWidth = 5;
+        const minEditorWidth = 200;
+        const minChatWidth = 280;
+        
+        let newEditorWidth = e.clientX - containerRect.left - 50; // 50 = left sidebar width
+        let newChatWidth = containerRect.width - newEditorWidth - splitterWidth - 50;
+        
+        // Enforce minimum widths
+        if (newEditorWidth < minEditorWidth) newEditorWidth = minEditorWidth;
+        if (newChatWidth < minChatWidth) newChatWidth = minChatWidth;
+        
+        editorPanel.style.flex = 'none';
+        editorPanel.style.width = newEditorWidth + 'px';
+        chatPanel.style.flex = 'none';
+        chatPanel.style.width = newChatWidth + 'px';
+    });
+
+    document.addEventListener('mouseup', () => {
+        if (isDragging) {
+            isDragging = false;
+            splitter.classList.remove('dragging');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        }
+    });
+
+    // ============== Explorer Scroll Enhancer ==============
+    const explorerContent = document.getElementById('file-list');
+    if (explorerContent) {
+        explorerContent.addEventListener('wheel', (e) => {
+            // Ensure wheel always scrolls file list smoothly for long directories
+            if (Math.abs(e.deltaY) > 0) {
+                e.preventDefault();
+                explorerContent.scrollTop += e.deltaY;
+            }
+        }, { passive: false });
+    }
+
+    // ============== Code Search ==============
+    let searchVisible = false;
+    let currentSearchTerm = '';
+    let searchMatches = [];
+    let currentMatchIndex = -1;
+
+    function openSearch() {
+        const searchBar = document.getElementById('search-bar');
+        if (!searchBar) {
+            console.error('Search bar not found');
+            return;
+        }
+        const searchInput = document.getElementById('search-input');
+        searchBar.classList.remove('hidden');
+        searchInput.focus();
+        searchInput.select();
+        searchVisible = true;
+    }
+
+    function closeSearch() {
+        const searchBar = document.getElementById('search-bar');
+        searchBar.classList.add('hidden');
+        clearSearchHighlights();
+        searchVisible = false;
+        currentSearchTerm = '';
+        searchMatches = [];
+        currentMatchIndex = -1;
+    }
+
+    function clearSearchHighlights() {
+        const content = document.querySelector('.code-content');
+        if (!content) return;
+        const marks = content.querySelectorAll('mark.search-highlight');
+        marks.forEach(mark => {
+            const parent = mark.parentNode;
+            while (mark.firstChild) {
+                parent.insertBefore(mark.firstChild, mark);
+            }
+            parent.removeChild(mark);
+            parent.normalize();
+        });
+    }
+
+    function performSearch(term) {
+        clearSearchHighlights();
+        if (!term || term.length === 0) {
+            document.getElementById('match-count').textContent = '';
+            return;
+        }
+        
+        const content = document.querySelector('.code-content');
+        if (!content) return;
+        const code = content.querySelector('code');
+        if (!code) return;
+        
+        const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT, null, false);
+        const textNodes = [];
+        let node;
+        while (node = walker.nextNode()) {
+            textNodes.push(node);
+        }
+        
+        textNodes.forEach(textNode => {
+            const text = textNode.textContent;
+            const regex = new RegExp(escaped, 'gi');
+            if (regex.test(text)) {
+                const span = document.createElement('span');
+                span.innerHTML = text.replace(regex, '<mark class="search-highlight">$&</mark>');
+                textNode.parentNode.replaceChild(span, textNode);
+            }
+            regex.lastIndex = 0;
+        });
+        
+        updateMatchCount();
+        if (document.querySelectorAll('.code-content mark.search-highlight').length > 0) {
+            currentMatchIndex = 0;
+            updateMatchCount();
+            scrollToCurrentMatch();
+        }
+    }
+    
+    function updateMatchCount() {
+        const total = document.querySelectorAll('.code-content mark.search-highlight').length;
+        if (total > 0) {
+            document.getElementById('match-count').textContent = (currentMatchIndex + 1) + '/' + total;
+        } else {
+            document.getElementById('match-count').textContent = '0/0';
+        }
+    }
+    
+    function scrollToCurrentMatch() {
+        const marks = document.querySelectorAll('.code-content mark.search-highlight');
+        if (marks.length > 0 && currentMatchIndex >= 0 && currentMatchIndex < marks.length) {
+            marks[currentMatchIndex].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function nextSearch() {
+        const total = document.querySelectorAll('.code-content mark.search-highlight').length;
+        if (total === 0) return;
+        currentMatchIndex = (currentMatchIndex + 1) % total;
+        updateMatchCount();
+        scrollToCurrentMatch();
+    }
+
+    function prevSearch() {
+        const total = document.querySelectorAll('.code-content mark.search-highlight').length;
+        if (total === 0) return;
+        currentMatchIndex = (currentMatchIndex - 1 + total) % total;
+        updateMatchCount();
+        scrollToCurrentMatch();
+    }
+
+    function handleSearch(e) {
+        if (e.key === 'Enter') {
+            if (e.shiftKey) {
+                prevSearch();
+            } else {
+                nextSearch();
+            }
+        } else if (e.key === 'Escape') {
+            closeSearch();
+        } else {
+            currentSearchTerm = e.target.value;
+            performSearch(currentSearchTerm);
+        }
+    }
+
+    // ============== Keyboard Shortcuts ==============
+    document.addEventListener('keydown', (e) => {
+        const codeViewer = document.getElementById('code-viewer');
+        const isCodeViewerVisible = codeViewer && !codeViewer.classList.contains('hidden');
+        
+        // Ctrl+F or Cmd+F - Open search (only in code viewer)
+        if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+            e.preventDefault();
+            console.log('Ctrl+F pressed, codeViewer visible:', isCodeViewerVisible);
+            if (isCodeViewerVisible) {
+                openSearch();
+            }
+        }
+        // Escape - Close search
+        if (e.key === 'Escape' && searchVisible) {
+            closeSearch();
+        }
+        // Ctrl+G or Cmd+G - Go to line (simplified to next search match)
+        if ((e.ctrlKey || e.metaKey) && e.key === 'g') {
+            e.preventDefault();
+            if (searchVisible) {
+                nextSearch();
+            }
+        }
+        // Ctrl+S or Cmd+S - Save file
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+            e.preventDefault();
+            saveCurrentFile();
+        }
+        // Enter in chat input
+        if (e.key === 'Enter' && !e.shiftKey && document.activeElement.id === 'chat-input') {
+            e.preventDefault();
+            sendChatMessage();
+        }
+    });
+</script>
+
+</body>
+</html>
