@@ -1,6 +1,6 @@
 {
   "server": {
-    "port": 3000,
+    "port": 8181,
     "host": "0.0.0.0"
   },
   "paths": {
@@ -11,7 +11,7 @@
     "skillsDir": "/Users/yourname/.openclaw/skills"
   },
   "frontend": {
-    "apiBase": "http://localhost:3000",
+    "apiBase": "http://localhost:8181",
     "chatStorageKey": "clawdilla-chat-history"
   },
   "gateway": {

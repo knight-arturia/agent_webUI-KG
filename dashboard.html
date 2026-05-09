@@ -1476,6 +1476,30 @@
     let connectionMessageShown = false;
     let seenGatewaySeq = new Set();
     let currentRunId = null;
+    let reconnectTimer = null;
+    let reconnectBlockedUntil = 0;
+
+    function scheduleGatewayReconnect(delayMs = 3000, reason = 'retry') {
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+
+        const now = Date.now();
+        const blockedMs = Math.max(0, reconnectBlockedUntil - now);
+        const waitMs = Math.max(delayMs, blockedMs);
+
+        if (waitMs > 0) {
+            const seconds = Math.ceil(waitMs / 1000);
+            updateGatewayStatus('disconnected', `Retrying in ${seconds}s`);
+            console.warn(`Gateway reconnect scheduled in ${seconds}s (${reason})`);
+        }
+
+        reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connectGateway();
+        }, waitMs);
+    }
 
     async function initConfig() {
         try {
@@ -1507,6 +1531,12 @@
     }
 
     function connectGateway() {
+        const now = Date.now();
+        if (reconnectBlockedUntil > now) {
+            scheduleGatewayReconnect(0, 'cooldown');
+            return;
+        }
+
         updateGatewayStatus('connecting', 'Connecting...');
         
         try {
@@ -1568,8 +1598,7 @@
                 console.log('WebSocket disconnected');
                 wsConnected = false;
                 updateGatewayStatus('disconnected', 'Disconnected');
-                // Attempt reconnect after 3 seconds
-                setTimeout(connectGateway, 3000);
+                scheduleGatewayReconnect(3000, 'socket closed');
             };
         } catch (e) {
             console.error('Failed to connect:', e);
@@ -1598,8 +1627,24 @@
         // Handle hello-ok response - various possible formats
         if (msg.type === 'hello-ok' || msg.type === 'res' && msg.payload?.type === 'hello-ok') {
             wsConnected = true;
+            reconnectBlockedUntil = 0;
             updateGatewayStatus('connected', 'Connected');
             console.log('Gateway handshake complete:', msg);
+            return;
+        }
+
+        if (msg.type === 'res' && msg.id && String(msg.id).startsWith('conn-') && msg.ok === false) {
+            const detailCode = msg.error?.details?.code || '';
+            const retryAfterMs = detailCode === 'AUTH_RATE_LIMITED' ? 90000 : 0;
+            if (retryAfterMs > 0) {
+                reconnectBlockedUntil = Date.now() + retryAfterMs;
+                updateGatewayStatus('disconnected', 'Rate limited, cooling down...');
+                console.warn('Gateway auth rate limited; pausing reconnects for 90s', msg.error);
+            } else if (detailCode === 'AUTH_TOKEN_MISMATCH') {
+                reconnectBlockedUntil = Date.now() + 30000;
+                updateGatewayStatus('disconnected', 'Token mismatch');
+                console.warn('Gateway token mismatch; pausing reconnects briefly', msg.error);
+            }
             return;
         }
         
@@ -1688,10 +1733,13 @@
                         }
                         contentDiv.innerHTML = formatMessageContent(currentAiMsgContent);
                     }
+                    currentAiMsgEl.dataset.rawContent = currentAiMsgContent;
                 }
 
                 const messages = document.getElementById('chat-messages');
                 messages.scrollTop = messages.scrollHeight;
+                saveCurrentSessionChat();
+                saveSessionsToStorage();
             }
             
             // Tool call started
@@ -2108,6 +2156,8 @@
         
         // Switch active session
         activeSession = sessionKey;
+        syncSelectedModelForActiveSession();
+        renderModelList();
         
         // Update UI
         const displayName = sessions[sessionKey]?.label || sessionKey.split(':').pop() || sessionKey;
@@ -2186,6 +2236,9 @@
             sessions[sessionKey].messages.forEach(msg => {
                 const div = document.createElement('div');
                 div.className = `chat-message ${msg.type}`;
+                div.dataset.rawContent = String(msg.content ?? '');
+                div.dataset.timestamp = msg.time || '';
+                div.dataset.messageType = msg.type;
                 const contentHtml = msg.type === 'ai' ? 
                     `<div class="msg-content">${formatMessageContent(msg.content)}</div>` : 
                     formatMessageContent(msg.content);
@@ -2249,13 +2302,13 @@
         bubbles.forEach(bubble => {
             const isUser = bubble.classList.contains('user');
             const isSystem = bubble.classList.contains('system');
-            const content = bubble.querySelector('.msg-content')?.innerText || 
+            const content = bubble.dataset.rawContent || bubble.querySelector('.msg-content')?.innerText || 
                            bubble.innerText.replace(/\d{2}:\d{2}$/, '').trim();
-            const timestamp = bubble.querySelector('.timestamp')?.textContent || '';
+            const timestamp = bubble.dataset.timestamp || bubble.querySelector('.timestamp')?.textContent || '';
             
             if (content) {
                 stored.push({
-                    type: isUser ? 'user' : isSystem ? 'system' : 'ai',
+                    type: bubble.dataset.messageType || (isUser ? 'user' : isSystem ? 'system' : 'ai'),
                     content: content,
                     time: timestamp
                 });
@@ -2304,29 +2357,9 @@
         const result = originalAddChatMessage(type, content);
         
         if (!saveToStorage) return result;
-        
-        // Save to current session
-        if (sessions[activeSession]) {
-            const messagesContainer = document.getElementById('chat-messages');
-            const lastBubble = messagesContainer.lastElementChild;
-            if (lastBubble) {
-                const isUser = lastBubble.classList.contains('user');
-                const isSystem = lastBubble.classList.contains('system');
-                const bubbleContent = lastBubble.querySelector('.msg-content')?.innerText || 
-                                     lastBubble.innerText.replace(/\d{2}:\d{2}$/, '').trim();
-                const timestamp = lastBubble.querySelector('.timestamp')?.textContent || '';
-                
-                if (bubbleContent && bubbleContent === content) {
-                    sessions[activeSession].messages.push({
-                        type: type,
-                        content: bubbleContent,
-                        time: timestamp
-                    });
-                    sessions[activeSession].lastActive = Date.now();
-                    saveSessionsToStorage();
-                }
-            }
-        }
+
+        saveCurrentSessionChat();
+        saveSessionsToStorage();
         return result;
     };
 
@@ -2383,6 +2416,9 @@
             messages.forEach(msg => {
                 const div = document.createElement('div');
                 div.className = `chat-message ${msg.type}`;
+                div.dataset.rawContent = String(msg.content ?? '');
+                div.dataset.timestamp = msg.time || '';
+                div.dataset.messageType = msg.type;
                 const contentHtml = msg.type === 'ai' ? 
                     `<div class="msg-content">${formatMessageContent(msg.content)}</div>` : 
                     formatMessageContent(msg.content);
@@ -2626,6 +2662,7 @@
         await loadFiles(currentPath);
         loadSkills();
         connectGateway(); // Connect to OpenClaw Gateway
+        loadSessionModelsFromStorage();
         
         // Load sessions from localStorage
         loadSessionsFromStorage();
@@ -2636,6 +2673,8 @@
             // Start polling for the active session
             startSessionPolling(activeSession);
         });
+        syncSelectedModelForActiveSession();
+        renderModelList();
         document.getElementById('current-session-name').textContent = sessions[activeSession]?.label || activeSession.split(':').pop() || activeSession;
         
         // Auto-scroll chat
@@ -3360,6 +3399,9 @@
         
         const msg = document.createElement('div');
         msg.className = `chat-message ${type}`;
+        msg.dataset.rawContent = String(content ?? '');
+        msg.dataset.timestamp = time;
+        msg.dataset.messageType = type;
         
         // Wrap content in a div for streaming updates
         const contentHtml = type === 'ai' ? 
@@ -3404,57 +3446,94 @@
     // ============== Skills ==============
     // ============== Model Selection ==============
     let selectedModel = null;
+    let defaultModelId = null;
     let availableModels = [];
+    const SESSION_MODEL_STORAGE_KEY = 'clawdilla-session-models';
+    let sessionModelSelections = {};
+
+    function loadSessionModelsFromStorage() {
+        try {
+            const stored = localStorage.getItem(SESSION_MODEL_STORAGE_KEY);
+            sessionModelSelections = stored ? JSON.parse(stored) : {};
+        } catch (e) {
+            console.error('Failed to load saved session models:', e);
+            sessionModelSelections = {};
+        }
+    }
+
+    function saveSessionModelsToStorage() {
+        try {
+            localStorage.setItem(SESSION_MODEL_STORAGE_KEY, JSON.stringify(sessionModelSelections));
+        } catch (e) {
+            console.error('Failed to save session models:', e);
+        }
+    }
+
+    function formatModelName(modelId, meta = {}) {
+        if (meta.alias) return meta.alias;
+        if (meta.name) return meta.name;
+        const [provider, rawName] = String(modelId || '').split('/', 2);
+        if (!rawName) return modelId;
+        return `${rawName} (${provider})`;
+    }
+
+    function syncSelectedModelForActiveSession() {
+        selectedModel = sessionModelSelections[activeSession] || defaultModelId || availableModels[0]?.id || null;
+    }
 
     async function loadModels() {
         try {
-            // Fetch config to get model list
-            const config = await sendGatewayRequest('config.get', {});
-            const modelList = document.getElementById('model-list');
-            
-            if (config && config.agents && config.agents.defaults && config.agents.defaults.models) {
-                const models = config.agents.defaults.models;
-                availableModels = Object.keys(models).map(key => ({
-                    id: key,
-                    name: models[key].alias || key,
-                    ...models[key]
-                }));
-                
-                // Also add primary model if different
-                if (config.agents.defaults.model) {
-                    const primary = config.agents.defaults.model;
-                    if (!availableModels.find(m => m.id === primary)) {
-                        availableModels.unshift({ id: primary, name: primary });
-                    }
-                    if (!selectedModel) selectedModel = primary;
-                }
-            } else {
-                // Fallback to common models
-                availableModels = [
-                    { id: 'anthropic/claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
-                    { id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-                    { id: 'openai/gpt-4o', name: 'GPT-4o' }
-                ];
-                if (!selectedModel) selectedModel = availableModels[0].id;
+            const configPayload = await sendGatewayRequest('config.get', {});
+            const parsedConfig = configPayload?.parsed || configPayload?.config || configPayload || {};
+            const defaults = parsedConfig?.agents?.defaults || {};
+            const modelCatalog = defaults.models || {};
+            const modelConfig = defaults.model || {};
+            const primary = typeof modelConfig === 'string' ? modelConfig : modelConfig?.primary;
+            const fallbacks = Array.isArray(modelConfig?.fallbacks) ? modelConfig.fallbacks : [];
+            const discoveredIds = [];
+
+            Object.keys(modelCatalog).forEach(id => discoveredIds.push(id));
+            if (primary) discoveredIds.unshift(primary);
+            fallbacks.forEach(id => discoveredIds.push(id));
+
+            const uniqueIds = [...new Set(discoveredIds.filter(Boolean))];
+
+            availableModels = uniqueIds.map(id => {
+                const meta = modelCatalog[id] || {};
+                return {
+                    id,
+                    name: formatModelName(id, meta),
+                    ...meta
+                };
+            });
+
+            defaultModelId = primary || availableModels[0]?.id || null;
+            syncSelectedModelForActiveSession();
+
+            if (availableModels.length === 0) {
+                throw new Error('No models found in OpenClaw config');
             }
             
             renderModelList();
         } catch (e) {
             console.error('Failed to load models:', e);
             document.getElementById('model-list').innerHTML = 
-                '<div style="padding:10px;font-size:11px;color:var(--text-dim);">Using default models</div>';
-            // Fallback
-            availableModels = [
-                { id: 'anthropic/claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
-                { id: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-                { id: 'openai/gpt-4o', name: 'GPT-4o' }
-            ];
+                '<div style="padding:10px;font-size:11px;color:var(--text-dim);">Unable to load OpenClaw models</div>';
+            availableModels = [];
+            defaultModelId = null;
+            syncSelectedModelForActiveSession();
             renderModelList();
         }
     }
 
     function renderModelList() {
         const modelList = document.getElementById('model-list');
+        if (!availableModels.length) {
+            modelList.innerHTML = '<div style="padding:10px;font-size:11px;color:var(--text-dim);">No configured models</div>';
+            document.getElementById('current-model').textContent = 'Model ▼';
+            return;
+        }
+
         modelList.innerHTML = availableModels.map(model => `
             <div class="model-option ${selectedModel === model.id ? 'selected' : ''}" 
                  onclick="selectModel('${model.id}')">
@@ -3471,11 +3550,25 @@
         }
     }
 
-    function selectModel(modelId) {
+    async function selectModel(modelId) {
+        const chosen = availableModels.find(m => m.id === modelId);
         selectedModel = modelId;
+        sessionModelSelections[activeSession] = modelId;
+        saveSessionModelsToStorage();
         renderModelList();
         toggleModelDropdown();
-        addChatMessage('system', `Model switched to: ${modelId}`);
+
+        try {
+            await sendGatewayRequest('chat.send', {
+                sessionKey: activeSession,
+                message: `/model ${modelId}`,
+                idempotencyKey: 'model-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
+            });
+            addChatMessage('system', `OpenClaw session model switched to: ${chosen?.name || modelId}`);
+        } catch (e) {
+            console.error('Failed to switch model via OpenClaw:', e);
+            addChatMessage('error', `Model selection saved locally, but OpenClaw switch failed: ${e.message}`);
+        }
     }
 
     function toggleModelDropdown() {
@@ -3620,13 +3713,13 @@
         const splitterWidth = 5;
         const minEditorWidth = 200;
         const minChatWidth = 280;
-        
-        let newEditorWidth = e.clientX - containerRect.left - 50; // 50 = left sidebar width
-        let newChatWidth = containerRect.width - newEditorWidth - splitterWidth - 50;
-        
-        // Enforce minimum widths
+        const maxEditorWidth = containerRect.width - splitterWidth - minChatWidth;
+
+        let newEditorWidth = e.clientX - containerRect.left;
         if (newEditorWidth < minEditorWidth) newEditorWidth = minEditorWidth;
-        if (newChatWidth < minChatWidth) newChatWidth = minChatWidth;
+        if (newEditorWidth > maxEditorWidth) newEditorWidth = maxEditorWidth;
+
+        const newChatWidth = containerRect.width - newEditorWidth - splitterWidth;
         
         editorPanel.style.flex = 'none';
         editorPanel.style.width = newEditorWidth + 'px';

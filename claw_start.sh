@@ -9,6 +9,7 @@ OPENCLAW_HOME="${OPENCLAW_HOME:-$HOME/.openclaw}"
 WORKSPACE_CANDIDATE="${OPENCLAW_WORKSPACE:-$OPENCLAW_HOME/workspace}"
 AGENTS_CANDIDATE="${OPENCLAW_AGENTS_DIR:-$OPENCLAW_HOME/agents}"
 SKILLS_CANDIDATE="${OPENCLAW_SKILLS_DIR:-$OPENCLAW_HOME/skills}"
+GATEWAY_TOKEN_CANDIDATE="${OPENCLAW_GATEWAY_TOKEN:-}"
 
 if [[ ! -f "$CONFIG_TEMPLATE" ]]; then
   echo "config template not found: $CONFIG_TEMPLATE" >&2
@@ -35,13 +36,33 @@ else
   OBSIDIAN_INDEX_REL="obsidian-vault/index"
 fi
 
-export CONFIG_TEMPLATE CONFIG_PATH OPENCLAW_HOME WORKSPACE_CANDIDATE AGENTS_CANDIDATE SKILLS_CANDIDATE OBSIDIAN_MEMORY_REL OBSIDIAN_INDEX_REL
+if [[ -z "$GATEWAY_TOKEN_CANDIDATE" ]] && [[ -f "$OPENCLAW_HOME/openclaw.json" ]]; then
+  GATEWAY_TOKEN_CANDIDATE="$(python3 - <<'PY'
+import json
+import pathlib
+
+path = pathlib.Path().home() / '.openclaw' / 'openclaw.json'
+try:
+    data = json.loads(path.read_text())
+except Exception:
+    print('', end='')
+    raise SystemExit
+
+token = ((data.get('gateway') or {}).get('auth') or {}).get('token') or ''
+if isinstance(token, str):
+    print(token, end='')
+PY
+)"
+fi
+
+export CONFIG_TEMPLATE CONFIG_PATH OPENCLAW_HOME WORKSPACE_CANDIDATE AGENTS_CANDIDATE SKILLS_CANDIDATE OBSIDIAN_MEMORY_REL OBSIDIAN_INDEX_REL GATEWAY_TOKEN_CANDIDATE
 
 python3 <<'PY'
 import json
 import os
 import pathlib
 import sys
+from urllib.parse import urlparse
 
 
 def load_json(path_str):
@@ -60,6 +81,27 @@ def first_existing(*candidates):
         if candidate and pathlib.Path(candidate).exists():
             return candidate
     return next((c for c in candidates if c), "")
+
+
+def normalize_local_api_base(current_value, port):
+    desired = f"http://localhost:{port}"
+    if not current_value:
+        return desired
+
+    try:
+        parsed = urlparse(current_value)
+    except Exception:
+        return desired
+
+    if parsed.scheme not in {"http", "https"}:
+        return desired
+
+    host = (parsed.hostname or "").lower()
+    current_port = parsed.port
+    if host in {"localhost", "127.0.0.1"} and current_port != port:
+        return desired
+
+    return current_value
 
 
 template_path = pathlib.Path(os.environ["CONFIG_TEMPLATE"])
@@ -107,13 +149,21 @@ merged["paths"]["obsidianMemory"] = os.environ.get("OBSIDIAN_MEMORY_REL", merged
 merged["paths"]["obsidianIndex"] = os.environ.get("OBSIDIAN_INDEX_REL", merged["paths"].get("obsidianIndex", "obsidian-vault/index"))
 
 port = merged["server"]["port"]
-merged["frontend"]["apiBase"] = merged["frontend"].get("apiBase") or f"http://localhost:{port}"
+merged["frontend"]["apiBase"] = normalize_local_api_base(merged["frontend"].get("apiBase"), port)
 merged["frontend"]["chatStorageKey"] = merged["frontend"].get("chatStorageKey", "clawdilla-chat-history")
 
 merged["gateway"]["wsUrl"] = merged["gateway"].get("wsUrl", "ws://127.0.0.1:18789")
 merged["gateway"]["clientId"] = merged["gateway"].get("clientId", "openclaw-control-ui")
 merged["gateway"]["clientVersion"] = merged["gateway"].get("clientVersion", "1.0.0")
-merged["gateway"]["authToken"] = merged["gateway"].get("authToken", "REPLACE_WITH_YOUR_LOCAL_TOKEN")
+existing_auth_token = (merged["gateway"].get("authToken") or "").strip()
+discovered_auth_token = (os.environ.get("GATEWAY_TOKEN_CANDIDATE") or "").strip()
+invalid_markers = {"", "REPLACE_WITH_YOUR_LOCAL_TOKEN", "__OPENCLAW_REDACTED__"}
+if existing_auth_token not in invalid_markers:
+    merged["gateway"]["authToken"] = existing_auth_token
+elif discovered_auth_token not in invalid_markers:
+    merged["gateway"]["authToken"] = discovered_auth_token
+else:
+    merged["gateway"]["authToken"] = "REPLACE_WITH_YOUR_LOCAL_TOKEN"
 
 config_path.write_text(json.dumps(merged, indent=2) + "\n")
 
@@ -123,10 +173,13 @@ print(f"  agentsDir: {merged['paths'].get('agentsDir', '')}")
 print(f"  skillsDir: {merged['paths'].get('skillsDir', '')}")
 print(f"  obsidianMemory: {merged['paths'].get('obsidianMemory', '')}")
 print(f"  obsidianIndex: {merged['paths'].get('obsidianIndex', '')}")
+print(f"  apiBase: {merged['frontend'].get('apiBase', '')}")
 
 auth_token = merged["gateway"].get("authToken", "")
 if not auth_token or auth_token == "REPLACE_WITH_YOUR_LOCAL_TOKEN":
-    print("  authToken: still placeholder; update it manually before using live chat")
+    print("  authToken: still placeholder; set OPENCLAW_GATEWAY_TOKEN or configure gateway.auth.token before using live chat")
+elif auth_token == (os.environ.get("GATEWAY_TOKEN_CANDIDATE") or "").strip():
+    print("  authToken: loaded from local OpenClaw config/env")
 else:
     print("  authToken: preserved from existing config")
 PY
@@ -134,7 +187,7 @@ PY
 START_SERVER="${START_SERVER:-1}"
 
 if [[ "$START_SERVER" != "0" ]]; then
-  echo "Starting claudilla_web..."
+  echo "Starting agent_webUI-KG..."
   exec npm start
 fi
 

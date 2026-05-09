@@ -61,7 +61,7 @@ bash claw_start.sh
 Then open:
 
 ```text
-http://localhost:3000/dashboard.html
+http://localhost:8181/dashboard.html
 ```
 
 ---
@@ -86,7 +86,7 @@ Recommended approach:
 ```json
 {
   "server": {
-    "port": 3000,
+    "port": 8181,
     "host": "0.0.0.0"
   },
   "paths": {
@@ -97,7 +97,7 @@ Recommended approach:
     "skillsDir": "/Users/yourname/.openclaw/skills"
   },
   "frontend": {
-    "apiBase": "http://localhost:3000",
+    "apiBase": "http://localhost:8181",
     "chatStorageKey": "clawdilla-chat-history"
   },
   "gateway": {
