@@ -1,8 +1,8 @@
-# claudilla_web
+# Claw Dashboard
 
-A lightweight local web UI for an OpenClaw workspace.
+A lightweight local dashboard for an OpenClaw workspace.
 
-`claudilla_web` brings several local tools into a single browser interface:
+Claw Dashboard brings several local tools into a single browser interface:
 
 - a workspace file explorer and editor
 - a live OpenClaw chat panel
@@ -90,11 +90,11 @@ Recommended approach:
     "host": "0.0.0.0"
   },
   "paths": {
-    "workspace": "/Users/yourname/.openclaw/workspace",
+    "workspace": "/home/yourname/.openclaw/workspace",
     "obsidianMemory": "obsidian-vault/memory",
     "obsidianIndex": "obsidian-vault/index",
-    "agentsDir": "/Users/yourname/.openclaw/agents",
-    "skillsDir": "/Users/yourname/.openclaw/skills"
+    "agentsDir": "/home/yourname/.openclaw/agents",
+    "skillsDir": "/home/yourname/.openclaw/skills"
   },
   "frontend": {
     "apiBase": "http://localhost:8181",
@@ -120,7 +120,7 @@ The most important fields are under `paths` and `gateway`.
 ```json
 {
   "paths": {
-    "workspace": "/Users/yourname/.openclaw/workspace"
+    "workspace": "/home/yourname/.openclaw/workspace"
   }
 }
 ```
@@ -137,7 +137,7 @@ This controls:
 ```json
 {
   "paths": {
-    "agentsDir": "/Users/yourname/.openclaw/agents"
+    "agentsDir": "/home/yourname/.openclaw/agents"
   }
 }
 ```
@@ -153,7 +153,7 @@ This allows the UI to load:
 ```json
 {
   "paths": {
-    "skillsDir": "/Users/yourname/.openclaw/skills"
+    "skillsDir": "/home/yourname/.openclaw/skills"
   }
 }
 ```
@@ -238,7 +238,7 @@ Example:
 ```json
 {
   "paths": {
-    "workspace": "/Users/yourname/Documents/agent-workspace",
+    "workspace": "/home/yourname/agent-workspace",
     "obsidianMemory": "obsidian-vault/memory",
     "obsidianIndex": "obsidian-vault/index"
   }
@@ -327,7 +327,7 @@ Make sure only safe project files are tracked.
 ## Project structure
 
 ```text
-claudilla_web/
+claw-dashboard/
 ├── dashboard.html
 ├── server.js
 ├── workspace-manager.js

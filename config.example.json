@@ -4,11 +4,11 @@
     "host": "0.0.0.0"
   },
   "paths": {
-    "workspace": "/Users/yourname/.openclaw/workspace",
+    "workspace": "/home/yourname/.openclaw/workspace",
     "obsidianMemory": "obsidian-vault/memory",
     "obsidianIndex": "obsidian-vault/index",
-    "agentsDir": "/Users/yourname/.openclaw/agents",
-    "skillsDir": "/Users/yourname/.openclaw/skills"
+    "agentsDir": "/home/yourname/.openclaw/agents",
+    "skillsDir": "/home/yourname/.openclaw/skills"
   },
   "frontend": {
     "apiBase": "http://localhost:8181",
