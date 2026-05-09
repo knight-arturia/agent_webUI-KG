@@ -60,7 +60,7 @@ function loadConfig() {
         },
         frontend: {
             apiBase: rawConfig.frontend?.apiBase || 'http://localhost:3000',
-            chatStorageKey: rawConfig.frontend?.chatStorageKey || 'clawdilla-chat-history'
+            chatStorageKey: rawConfig.frontend?.chatStorageKey || 'chat-history'
         },
         gateway: {
             wsUrl: rawConfig.gateway?.wsUrl || 'ws://127.0.0.1:18789',

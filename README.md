@@ -98,7 +98,7 @@ Recommended approach:
   },
   "frontend": {
     "apiBase": "http://localhost:8181",
-    "chatStorageKey": "clawdilla-chat-history"
+    "chatStorageKey": "chat-history"
   },
   "gateway": {
     "wsUrl": "ws://127.0.0.1:18789",
